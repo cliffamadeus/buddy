@@ -115,6 +115,28 @@ if ($action === 'delete' && $subjectId > 0) {
 <head>
     <meta charset="UTF-8">
     <title>Subjects - Library System</title>
+    <style>
+        /* Styling for the custom searchable multi-select */
+        .searchable-select { position: relative; width: 100%; max-width: 400px; }
+        .searchable-select-input {
+            width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;
+        }
+        .searchable-select-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0; background: white;
+            border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 1000;
+            display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .searchable-select-dropdown div {
+            padding: 8px; cursor: pointer;
+        }
+        .searchable-select-dropdown div:hover { background-color: #f0f0f0; }
+        .selected-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+        .chip {
+            background: #007bff; color: white; padding: 4px 8px; border-radius: 12px;
+            font-size: 0.9em; display: inline-flex; align-items: center;
+        }
+        .chip span { margin-left: 8px; cursor: pointer; font-weight: bold; }
+    </style>
 </head>
 <body>
     <h1>Subjects</h1>
@@ -153,26 +175,138 @@ if ($action === 'delete' && $subjectId > 0) {
                 <label>Units</label><br>
                 <input type="number" step="0.1" name="subject_units" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_units']) : '3.0' ?>" required>
             </p>
+            
             <p>
-                <label>Pre-Requisites (Hold Ctrl/Cmd to select multiple)</label><br>
-                <select name="pre_reqs[]" multiple size="5" style="width: 100%; max-width: 300px;">
-                    <?php foreach ($allSubjects as $sub): 
-                        // Skip current subject in update mode
-                        if ($action === 'update' && $sub['subject_id'] == $subjectId) continue;
-                        $selected = ($action === 'update' && in_array($sub['subject_id'], $currentPreReqs)) ? 'selected' : '';
-                    ?>
-                        <option value="<?= $sub['subject_id'] ?>" <?= $selected ?>>
-                            <?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <label>Pre-Requisites</label><br>
+                <div class="searchable-select" id="preReqContainer">
+                    <div class="selected-chips" id="selected-chips"></div>
+                    <input type="text" class="searchable-select-input" id="preReqSearch" placeholder="Type to search subjects..." autocomplete="off">
+                    <div class="searchable-select-dropdown" id="preReqDropdown">
+                        <?php foreach ($allSubjects as $sub): 
+                            // Skip current subject in update mode
+                            if ($action === 'update' && $sub['subject_id'] == $subjectId) continue;
+                        ?>
+                            <div data-id="<?= $sub['subject_id'] ?>" data-label="<?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?>">
+                                <?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <!-- Hidden inputs will be injected here via JS -->
+                    <div id="hidden-inputs"></div>
+                </div>
             </p>
+
             <button type="submit">Save</button>
             <a href="subjects.php">Cancel</a>
         </form>
 
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const container = document.getElementById('preReqContainer');
+                const searchInput = document.getElementById('preReqSearch');
+                const dropdown = document.getElementById('preReqDropdown');
+                const chipsContainer = document.getElementById('selected-chips');
+                const hiddenContainer = document.getElementById('hidden-inputs');
+                
+                // Array of currently selected IDs and Labels
+                let selectedItems = {}; 
+
+                // Populate existing selections (for Update mode)
+                <?php if ($action === 'update' && !empty($currentPreReqs)): ?>
+                    <?php foreach ($currentPreReqs as $reqId): 
+                        // Find the label for this ID
+                        $label = 'Unknown';
+                        foreach ($allSubjects as $s) {
+                            if ($s['subject_id'] == $reqId) {
+                                $label = $s['subject_code'] . ' - ' . $s['subject_title'];
+                                break;
+                            }
+                        }
+                    ?>
+                        selectedItems[<?= $reqId ?>] = "<?= addslashes($label) ?>";
+                    <?php endforeach; ?>
+                <?php endif; ?>
+
+                function renderChips() {
+                    chipsContainer.innerHTML = '';
+                    hiddenContainer.innerHTML = '';
+                    
+                    for (const [id, label] of Object.entries(selectedItems)) {
+                        // Create Chip
+                        const chip = document.createElement('div');
+                        chip.className = 'chip';
+                        chip.innerHTML = `${label} <span onclick="removeItem('${id}')">&times;</span>`;
+                        chipsContainer.appendChild(chip);
+
+                        // Create Hidden Input for Form Submission
+                        const hiddenInput = document.createElement('input');
+                        hiddenInput.type = 'hidden';
+                        hiddenInput.name = 'pre_reqs[]';
+                        hiddenInput.value = id;
+                        hiddenContainer.appendChild(hiddenInput);
+                    }
+                }
+
+                // Expose remove function to window so onclick works
+                window.removeItem = function(id) {
+                    delete selectedItems[id];
+                    renderChips();
+                };
+
+                // Show dropdown on focus/typing
+                searchInput.addEventListener('focus', () => dropdown.style.display = 'block');
+                
+                // Filter dropdown items
+                searchInput.addEventListener('input', function() {
+                    const filter = this.value.toLowerCase();
+                    const options = dropdown.querySelectorAll('div');
+                    
+                    options.forEach(opt => {
+                        const text = opt.textContent.toLowerCase();
+                        const isSelected = selectedItems[opt.dataset.id] !== undefined;
+                        
+                        if (text.includes(filter) && !isSelected) {
+                            opt.style.display = 'block';
+                        } else {
+                            opt.style.display = 'none';
+                        }
+                    });
+                });
+
+                // Handle selection
+                dropdown.addEventListener('click', function(e) {
+                    if (e.target.tagName === 'DIV' && e.target.dataset.id) {
+                        const id = e.target.dataset.id;
+                        const label = e.target.dataset.label;
+                        
+                        selectedItems[id] = label;
+                        renderChips();
+                        
+                        // Reset search
+                        searchInput.value = '';
+                        searchInput.dispatchEvent(new Event('input')); // trigger filter to hide selected
+                        searchInput.focus();
+                    }
+                });
+
+                // Hide dropdown when clicking outside
+                document.addEventListener('click', function(e) {
+                    if (!container.contains(e.target)) {
+                        dropdown.style.display = 'none';
+                    }
+                });
+
+                // Initial render
+                renderChips();
+                searchInput.dispatchEvent(new Event('input')); 
+            });
+        </script>
+
     <?php else: ?>
-        <p><a href="subjects.php?action=create">Add Subject</a></p>
+        <p>
+            <a href="subjects.php?action=create">Add Subject</a> | 
+            <a href="import-subjects.php">Import Subjects via CSV</a>
+        </p>
         <table border="1" cellpadding="8">
             <thead>
                 <tr>
