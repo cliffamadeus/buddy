@@ -21,7 +21,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $lastName   = trim($_POST['faculty_last_name'] ?? '');
     $department = trim($_POST['faculty_department'] ?? '');
     $status     = $_POST['faculty_status'] ?? 'regular';
-    $schoolYear = trim($_POST['faculty_school_year'] ?? '2026-2027');
+    $schoolYear = trim($_POST['faculty_school_year'] ?? '');
     $specIds    = $_POST['specializations'] ?? [];
     
     // User fields
@@ -29,8 +29,20 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $username   = trim($_POST['user_username'] ?? '');
     $password   = $_POST['user_password'] ?? '';
 
-    if ($firstName === '' || $lastName === '' || $department === '' || $email === '' || $username === '' || $password === '') {
-        $_SESSION['alert'] = 'Please fill in all required fields.';
+    // Verify all fields are filled
+    if (
+        $firstName === '' || 
+        $lastName === '' || 
+        $department === '' || 
+        $schoolYear === '' || 
+        empty($specIds) || 
+        $email === '' || 
+        $username === '' || 
+        $password === ''
+    ) {
+        $_SESSION['alert'] = 'Please fill in all required fields, including selecting at least one specialization.';
+        header('Location: faculties.php?action=create');
+        exit;
     } else {
         $pdo->beginTransaction();
         try {
@@ -39,12 +51,10 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$firstName, $lastName, $department, $status, $schoolYear]);
             $facultyId = (int) $pdo->lastInsertId();
 
-            // 2. Insert Specializations (if any selected)
-            if (!empty($specIds)) {
-                $stmt = $pdo->prepare("INSERT INTO faculty_specializations (faculty_id, specialization_id) VALUES (?, ?)");
-                foreach ($specIds as $specId) {
-                    $stmt->execute([$facultyId, (int)$specId]);
-                }
+            // 2. Insert Specializations
+            $stmt = $pdo->prepare("INSERT INTO faculty_specializations (faculty_id, specialization_id) VALUES (?, ?)");
+            foreach ($specIds as $specId) {
+                $stmt->execute([$facultyId, (int)$specId]);
             }
 
             // 3. Insert user linked to faculty
@@ -123,7 +133,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             </p>
             <p>
                 <label>Specializations (Hold Ctrl/Cmd to select multiple)</label><br>
-                <select name="specializations[]" multiple size="5" style="width: 100%; max-width: 300px;">
+                <select name="specializations[]" multiple size="5" style="width: 100%; max-width: 300px;" required>
                     <?php foreach ($specializations as $spec): ?>
                         <option value="<?= $spec['specialization_id'] ?>">
                             <?= htmlspecialchars($spec['specialization_name']) ?>
