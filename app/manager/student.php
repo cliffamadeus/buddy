@@ -25,22 +25,30 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $course    = trim($_POST['student_course'] ?? '');
     $status    = $_POST['student_status'] ?? 'regular';
     $admission = $_POST['student_admission_status'] ?? 'enrolled';
+    $yearLevel = $_POST['student_year_level'] ?? '1st Year';
 
     if ($firstName !== '' && $lastName !== '' && $course !== '') {
-        if (isset($_SESSION['user_id'])) {
-            logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student', 'success');
+        try {
+            // Log activity
+            if (isset($_SESSION['user_id'])) {
+                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student', 'success');
+            }
+
+            // Execute Update
+            $stmt = $pdo->prepare("
+                UPDATE students 
+                SET student_first_name = ?, student_last_name = ?, student_course = ?, student_status = ?, student_admission_status = ?, student_year_level = ? 
+                WHERE student_id = ?
+            ");
+            $stmt->execute([$firstName, $lastName, $course, $status, $admission, $yearLevel, $studentId]);
+
+            $_SESSION['alert'] = 'Student updated successfully.';
+            header("Location: student.php?id=$studentId");
+            exit;
+
+        } catch (PDOException $e) {
+            die("Database Error: " . $e->getMessage());
         }
-
-        $stmt = $pdo->prepare("
-            UPDATE students 
-            SET student_first_name = ?, student_last_name = ?, student_course = ?, student_status = ?, student_admission_status = ? 
-            WHERE student_id = ?
-        ");
-        $stmt->execute([$firstName, $lastName, $course, $status, $admission, $studentId]);
-
-        $_SESSION['alert'] = 'Student updated successfully.';
-        header("Location: student.php?id=$studentId");
-        exit;
     }
 }
 ?>
@@ -85,6 +93,15 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 </select>
             </p>
             <p>
+                <label>Year Level</label><br>
+                <select name="student_year_level" required>
+                    <option value="1st Year" <?= $student['student_year_level'] === '1st Year' ? 'selected' : '' ?>>1st Year</option>
+                    <option value="2nd Year" <?= $student['student_year_level'] === '2nd Year' ? 'selected' : '' ?>>2nd Year</option>
+                    <option value="3rd Year" <?= $student['student_year_level'] === '3rd Year' ? 'selected' : '' ?>>3rd Year</option>
+                    <option value="4th Year" <?= $student['student_year_level'] === '4th Year' ? 'selected' : '' ?>>4th Year</option>
+                </select>
+            </p>
+            <p>
                 <label>Status</label><br>
                 <select name="student_status" required>
                     <option value="regular" <?= $student['student_status'] === 'regular' ? 'selected' : '' ?>>Regular</option>
@@ -114,6 +131,10 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <tr>
                     <th>Course</th>
                     <td><?= htmlspecialchars($student['student_course']) ?></td>
+                </tr>
+                <tr>
+                    <th>Year Level</th>
+                    <td><?= htmlspecialchars($student['student_year_level']) ?></td>
                 </tr>
                 <tr>
                     <th>Status</th>

@@ -27,7 +27,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $pdo->beginTransaction();
         try {
-            // 1. Insert student (status and admission status use DB defaults)
+            // 1. Insert student (status, admission, and year level use DB defaults)
             $stmt = $pdo->prepare("INSERT INTO students (student_first_name, student_last_name, student_course) VALUES (?, ?, ?)");
             $stmt->execute([$firstName, $lastName, $course]);
             $studentId = (int) $pdo->lastInsertId();
@@ -44,14 +44,11 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
-        // Log activity AFTER successful commit, BEFORE redirect
         if (isset($_SESSION['user_id'])) {
             logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-student', 'success');
         }
 
         $_SESSION['alert'] = 'Student and user created successfully.';
-        
-        // Redirect to the individual student page
         header("Location: student.php?id=$studentId");
         exit;
     }
@@ -146,6 +143,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     <th>First Name</th>
                     <th>Last Name</th>
                     <th>Course</th>
+                    <th>Year Level</th>
                     <th>Status</th>
                     <th>Admission Status</th>
                     <th>Created At</th>
@@ -159,8 +157,9 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         <td><?= htmlspecialchars($student['student_first_name']) ?></td>
                         <td><?= htmlspecialchars($student['student_last_name']) ?></td>
                         <td><?= htmlspecialchars($student['student_course']) ?></td>
-                        <td><?= htmlspecialchars($student['student_status']) ?></td>
-                        <td><?= htmlspecialchars($student['student_admission_status']) ?></td>
+                        <td><?= htmlspecialchars($student['student_year_level']) ?></td>
+                        <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>
+                        <td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td>
                         <td><?= htmlspecialchars($student['student_created_at']) ?></td>
                         <td>
                             <a href="student.php?id=<?= $student['student_id'] ?>">View / Edit</a>
