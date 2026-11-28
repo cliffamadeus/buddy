@@ -1,5 +1,5 @@
 <?php
-require '../config/config.php';
+require '../../config/config.php';
 
 $client = new Google\Client();
 $client->setClientId(GOOGLE_CLIENT_ID);
@@ -35,7 +35,7 @@ if (isset($_GET['code'])) {
             // 5. Check verification status
             if ($user['user_verified'] == 0) {
                 $_SESSION['alert'] = 'Your account is not yet verified by the administration.';
-                header('Location: ' . BASE_URL . '/app/auth/login.php');
+                header('Location: ' . BASE_URL . '/auth/login.php');
                 exit;
             }
 
@@ -65,7 +65,7 @@ if (isset($_GET['code'])) {
 }
 
 $_SESSION['alert'] = 'Google authentication failed or was cancelled.';
-header('Location: ' . BASE_URL . '/app/auth/login.php');
+header('Location: ' . BASE_URL . '/auth/login.php');
 exit;
 
 ?>
