@@ -22,8 +22,18 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $username  = trim($_POST['user_username'] ?? '');
     $password  = $_POST['user_password'] ?? '';
 
-    if ($firstName === '' || $lastName === '' || $course === '' || $email === '' || $username === '' || $password === '') {
+    // Verify all fields are filled
+    if (
+        $firstName === '' || 
+        $lastName === '' || 
+        $course === '' || 
+        $email === '' || 
+        $username === '' || 
+        $password === ''
+    ) {
         $_SESSION['alert'] = 'Please fill in all fields.';
+        header('Location: students.php?action=create');
+        exit;
     } else {
         $pdo->beginTransaction();
         try {
