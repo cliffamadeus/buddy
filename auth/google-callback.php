@@ -1,5 +1,5 @@
 <?php
-require '../../config/config.php';
+require '../config/config.php';
 
 $client = new Google\Client();
 $client->setClientId(GOOGLE_CLIENT_ID);
