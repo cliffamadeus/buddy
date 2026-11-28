@@ -1,4 +1,3 @@
-
 <?php
 
 require '../../config/config.php';
@@ -28,13 +27,13 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $pdo->beginTransaction();
         try {
-            // 1. Insert student
+            // 1. Insert student (status, admission, and year level use DB defaults)
             $stmt = $pdo->prepare("INSERT INTO students (student_first_name, student_last_name, student_course) VALUES (?, ?, ?)");
             $stmt->execute([$firstName, $lastName, $course]);
             $studentId = (int) $pdo->lastInsertId();
 
             // 2. Insert user linked to student
-            $stmt = $pdo->prepare("INSERT INTO users (student_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 1)");
+            $stmt = $pdo->prepare("INSERT INTO users (student_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 0)");
             $stmt->execute([$studentId, $email, $username, password_hash($password, PASSWORD_DEFAULT)]);
 
             $pdo->commit();
@@ -50,36 +49,8 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $_SESSION['alert'] = 'Student and user created successfully.';
-        header('Location: students.php');
+        header("Location: student.php?id=$studentId");
         exit;
-    }
-}
-
-// Update Student
-if ($action === 'update') {
-    $studentId = (int) ($_GET['id'] ?? 0);
-
-    $stmt = $pdo->prepare("SELECT * FROM students WHERE student_id = ?");
-    $stmt->execute([$studentId]);
-    $student = $stmt->fetch();
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $firstName = trim($_POST['student_first_name'] ?? '');
-        $lastName  = trim($_POST['student_last_name'] ?? '');
-        $course    = trim($_POST['student_course'] ?? '');
-
-        if ($firstName !== '' && $lastName !== '' && $course !== '') {
-            if (isset($_SESSION['user_id'])) {
-                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student', 'success');
-            }
-
-            $stmt = $pdo->prepare("UPDATE students SET student_first_name = ?, student_last_name = ?, student_course = ? WHERE student_id = ?");
-            $stmt->execute([$firstName, $lastName, $course, $studentId]);
-
-            $_SESSION['alert'] = 'Student updated successfully.';
-            header('Location: students.php');
-            exit;
-        }
     }
 }
 ?>
@@ -115,7 +86,14 @@ if ($action === 'update') {
             </p>
             <p>
                 <label>Course</label><br>
-                <input type="text" name="student_course" required>
+                <select name="student_course" required>
+                    <option value="BSIT" selected>BSIT</option>
+                    <option value="BSA-AGRONOMY">BSA-AGRONOMY</option>
+                    <option value="BSEE">BSEE</option>
+                    <option value="BSCE">BSCE</option>
+                    <option value="BSME">BSME</option>
+                    <option value="BSED">BSED</option>
+                </select>
             </p>
 
             <h3>Login Account</h3>
@@ -129,32 +107,32 @@ if ($action === 'update') {
             </p>
             <p>
                 <label>Password</label><br>
-                <input type="password" name="user_password" required>
+                <input type="password" name="user_password" id="user_password" required>
+                <br>
+                <label>
+                    <input type="checkbox" id="toggle_default_password" onclick="toggleDefaultPassword()">
+                    Use default password (password123)
+                </label>
             </p>
 
             <button type="submit">Save</button>
             <a href="students.php">Cancel</a>
         </form>
 
-    <?php elseif ($action === 'update'): ?>
-        <h2>Update Student</h2>
-        <form method="POST">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-            <p>
-                <label>First Name</label><br>
-                <input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required>
-            </p>
-            <p>
-                <label>Last Name</label><br>
-                <input type="text" name="student_last_name" value="<?= htmlspecialchars($student['student_last_name']) ?>" required>
-            </p>
-            <p>
-                <label>Course</label><br>
-                <input type="text" name="student_course" value="<?= htmlspecialchars($student['student_course']) ?>" required>
-            </p>
-            <button type="submit">Update</button>
-            <a href="students.php">Cancel</a>
-        </form>
+        <script>
+            function toggleDefaultPassword() {
+                const passwordInput = document.getElementById('user_password');
+                const toggle = document.getElementById('toggle_default_password');
+                
+                if (toggle.checked) {
+                    passwordInput.value = 'password123';
+                    passwordInput.readOnly = true;
+                } else {
+                    passwordInput.value = '';
+                    passwordInput.readOnly = false;
+                }
+            }
+        </script>
 
     <?php else: ?>
         <p><a href="students.php?action=create">Add Student</a></p>
@@ -165,6 +143,9 @@ if ($action === 'update') {
                     <th>First Name</th>
                     <th>Last Name</th>
                     <th>Course</th>
+                    <th>Year Level</th>
+                    <th>Status</th>
+                    <th>Admission Status</th>
                     <th>Created At</th>
                     <th>Actions</th>
                 </tr>
@@ -176,9 +157,12 @@ if ($action === 'update') {
                         <td><?= htmlspecialchars($student['student_first_name']) ?></td>
                         <td><?= htmlspecialchars($student['student_last_name']) ?></td>
                         <td><?= htmlspecialchars($student['student_course']) ?></td>
+                        <td><?= htmlspecialchars($student['student_year_level']) ?></td>
+                        <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>
+                        <td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td>
                         <td><?= htmlspecialchars($student['student_created_at']) ?></td>
                         <td>
-                            <a href="students.php?action=update&id=<?= $student['student_id'] ?>">Edit</a>
+                            <a href="student.php?id=<?= $student['student_id'] ?>">View / Edit</a>
                         </td>
                     </tr>
                 <?php endforeach; ?>
