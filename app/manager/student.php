@@ -29,11 +29,6 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($firstName !== '' && $lastName !== '' && $course !== '') {
         try {
-            // Log activity
-            if (isset($_SESSION['user_id'])) {
-                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student', 'success');
-            }
-
             // Execute Update
             $stmt = $pdo->prepare("
                 UPDATE students 
@@ -42,12 +37,27 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ");
             $stmt->execute([$firstName, $lastName, $course, $status, $admission, $yearLevel, $studentId]);
 
+            // Log Success
+            if (isset($_SESSION['user_id'])) {
+                // Adding the ID makes it easy to search logs later
+                $logAction = 'update-student-ID-' . $studentId; 
+                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, $logAction, 'success');
+            }
+
             $_SESSION['alert'] = 'Student updated successfully.';
             header("Location: student.php?id=$studentId");
             exit;
 
         } catch (PDOException $e) {
-            die("Database Error: " . $e->getMessage());
+            // Log Failure
+            if (isset($_SESSION['user_id'])) {
+                $logAction = 'update-student-ID-' . $studentId;
+                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, $logAction, 'failed');
+            }
+
+            $_SESSION['alert'] = 'Database Error: ' . $e->getMessage();
+            header("Location: student.php?action=update&id=$studentId");
+            exit;
         }
     }
 }
