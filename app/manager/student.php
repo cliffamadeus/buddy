@@ -1,0 +1,144 @@
+<?php
+
+require '../../config/config.php';
+
+requireRole('manager');
+requireCsrfToken();
+
+$studentId = (int) ($_GET['id'] ?? 0);
+$action = $_GET['action'] ?? '';
+
+$stmt = $pdo->prepare("SELECT * FROM students WHERE student_id = ?");
+$stmt->execute([$studentId]);
+$student = $stmt->fetch();
+
+if (!$student) {
+    $_SESSION['alert'] = 'Student not found.';
+    header('Location: students.php');
+    exit;
+}
+
+// Update Student
+if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $firstName = trim($_POST['student_first_name'] ?? '');
+    $lastName  = trim($_POST['student_last_name'] ?? '');
+    $course    = trim($_POST['student_course'] ?? '');
+    $status    = $_POST['student_status'] ?? 'regular';
+    $admission = $_POST['student_admission_status'] ?? 'enrolled';
+
+    if ($firstName !== '' && $lastName !== '' && $course !== '') {
+        if (isset($_SESSION['user_id'])) {
+            logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student', 'success');
+        }
+
+        $stmt = $pdo->prepare("
+            UPDATE students 
+            SET student_first_name = ?, student_last_name = ?, student_course = ?, student_status = ?, student_admission_status = ? 
+            WHERE student_id = ?
+        ");
+        $stmt->execute([$firstName, $lastName, $course, $status, $admission, $studentId]);
+
+        $_SESSION['alert'] = 'Student updated successfully.';
+        header("Location: student.php?id=$studentId");
+        exit;
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Profile - Library System</title>
+</head>
+<body>
+    <h1>Student Profile</h1>
+    <nav>
+        <a href="index.php">Dashboard</a> |
+        <a href="students.php">Students List</a> |
+        <a href="books.php">Books</a> |
+        <a href="borrow.php">Borrow</a>
+    </nav>
+    <hr>
+
+    <?php if ($action === 'update'): ?>
+        <h2>Update Student</h2>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+            <p>
+                <label>First Name</label><br>
+                <input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required>
+            </p>
+            <p>
+                <label>Last Name</label><br>
+                <input type="text" name="student_last_name" value="<?= htmlspecialchars($student['student_last_name']) ?>" required>
+            </p>
+            <p>
+                <label>Course</label><br>
+                <select name="student_course" required>
+                    <option value="BSIT" <?= $student['student_course'] === 'BSIT' ? 'selected' : '' ?>>BSIT</option>
+                    <option value="BSA-AGRONOMY" <?= $student['student_course'] === 'BSA-AGRONOMY' ? 'selected' : '' ?>>BSA-AGRONOMY</option>
+                    <option value="BSEE" <?= $student['student_course'] === 'BSEE' ? 'selected' : '' ?>>BSEE</option>
+                    <option value="BSCE" <?= $student['student_course'] === 'BSCE' ? 'selected' : '' ?>>BSCE</option>
+                    <option value="BSME" <?= $student['student_course'] === 'BSME' ? 'selected' : '' ?>>BSME</option>
+                    <option value="BSED" <?= $student['student_course'] === 'BSED' ? 'selected' : '' ?>>BSED</option>
+                </select>
+            </p>
+            <p>
+                <label>Status</label><br>
+                <select name="student_status" required>
+                    <option value="regular" <?= $student['student_status'] === 'regular' ? 'selected' : '' ?>>Regular</option>
+                    <option value="irregular" <?= $student['student_status'] === 'irregular' ? 'selected' : '' ?>>Irregular</option>
+                </select>
+            </p>
+            <p>
+                <label>Admission Status</label><br>
+                <select name="student_admission_status" required>
+                    <option value="enrolled" <?= $student['student_admission_status'] === 'enrolled' ? 'selected' : '' ?>>Enrolled</option>
+                    <option value="not enrolled" <?= $student['student_admission_status'] === 'not enrolled' ? 'selected' : '' ?>>Not Enrolled</option>
+                </select>
+            </p>
+            <button type="submit">Update</button>
+            <a href="student.php?id=<?= $student['student_id'] ?>">Cancel</a>
+        </form>
+
+    <?php else: ?>
+        <h2><?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?></h2>
+
+        <table border="1" cellpadding="8">
+            <tbody>
+                <tr>
+                    <th>Student ID</th>
+                    <td><?= htmlspecialchars($student['student_id']) ?></td>
+                </tr>
+                <tr>
+                    <th>Course</th>
+                    <td><?= htmlspecialchars($student['student_course']) ?></td>
+                </tr>
+                <tr>
+                    <th>Status</th>
+                    <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>
+                </tr>
+                <tr>
+                    <th>Admission Status</th>
+                    <td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td>
+                </tr>
+                <tr>
+                    <th>Registered On</th>
+                    <td><?= htmlspecialchars($student['student_created_at']) ?></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <br>
+        <p>
+            <a href="student.php?action=update&id=<?= $student['student_id'] ?>">Edit Student Details</a>
+        </p>
+    <?php endif; ?>
+
+    <?php if (isset($_SESSION['alert'])): ?>
+        <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
+        <?php unset($_SESSION['alert']); ?>
+    <?php endif; ?>
+</body>
+</html>
