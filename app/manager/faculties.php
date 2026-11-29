@@ -129,7 +129,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php else: ?>
         <p>
             <a href="faculties.php?action=create">Add Faculty</a> | 
-            <a href="import-faculties.php">Import Faculties via CSV</a>
+            <a href="import-faculty.php">Import Faculties via CSV</a>
         </p>
         <table border="1" cellpadding="8">
             <thead>
