@@ -28,8 +28,40 @@ $stmt = $pdo->prepare("SELECT specialization_id FROM faculty_specializations WHE
 $stmt->execute([$facultyId]);
 $currentSpecIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-// Update Faculty
+// HANDLE DELETE
+if ($action === 'delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $password = $_POST['manager_password'] ?? '';
+    
+    // Verify Manager Password
+    $stmt = $pdo->prepare("SELECT user_password FROM users WHERE user_id = ?");
+    $stmt->execute([$_SESSION['user_id']]);
+    $manager = $stmt->fetch();
+
+    if (!$manager || !password_verify($password, $manager['user_password'])) {
+        $_SESSION['alert'] = 'Incorrect password. Deletion cancelled.';
+        header("Location: faculty.php?id=$facultyId&action=delete");
+        exit;
+    }
+
+    try {
+        // Delete faculty (Users table will cascade if FK is set to ON DELETE CASCADE)
+        $stmt = $pdo->prepare("DELETE FROM faculty WHERE faculty_id = ?");
+        $stmt->execute([$facultyId]);
+
+        logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'delete-faculty-ID-' . $facultyId, 'success');
+        $_SESSION['alert'] = 'Faculty and user records deleted successfully.';
+        header('Location: faculties.php');
+        exit;
+    } catch (PDOException $e) {
+        $_SESSION['alert'] = 'Error deleting faculty: ' . $e->getMessage();
+        header("Location: faculty.php?id=$facultyId&action=delete");
+        exit;
+    }
+}
+
+// HANDLE UPDATE
 if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $schoolId   = trim($_POST['faculty_school_id'] ?? '');
     $firstName  = trim($_POST['faculty_first_name'] ?? '');
     $lastName   = trim($_POST['faculty_last_name'] ?? '');
     $department = trim($_POST['faculty_department'] ?? '');
@@ -37,16 +69,16 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $schoolYear = trim($_POST['faculty_school_year'] ?? '');
     $specIds    = $_POST['specializations'] ?? [];
 
-    if ($firstName !== '' && $lastName !== '' && $department !== '' && $schoolYear !== '') {
+    if ($schoolId !== '' && $firstName !== '' && $lastName !== '' && $department !== '' && $schoolYear !== '') {
         $pdo->beginTransaction();
         try {
             // 1. Update faculty details
             $stmt = $pdo->prepare("
                 UPDATE faculty 
-                SET faculty_first_name = ?, faculty_last_name = ?, faculty_department = ?, faculty_status = ?, faculty_school_year = ? 
+                SET faculty_school_id = ?, faculty_first_name = ?, faculty_last_name = ?, faculty_department = ?, faculty_status = ?, faculty_school_year = ? 
                 WHERE faculty_id = ?
             ");
-            $stmt->execute([$firstName, $lastName, $department, $status, $schoolYear, $facultyId]);
+            $stmt->execute([$schoolId, $firstName, $lastName, $department, $status, $schoolYear, $facultyId]);
 
             // 2. Update specializations (Delete existing, then insert new)
             $stmt = $pdo->prepare("DELETE FROM faculty_specializations WHERE faculty_id = ?");
@@ -72,11 +104,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } catch (PDOException $e) {
             $pdo->rollBack();
-            // Log Failure
-            if (isset($_SESSION['user_id'])) {
-                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-faculty-ID-' . $facultyId, 'failed');
-            }
-            $_SESSION['alert'] = 'Database Error: ' . $e->getMessage();
+            $_SESSION['alert'] = 'Error updating faculty: ' . $e->getMessage();
             header("Location: faculty.php?action=update&id=$facultyId");
             exit;
         }
@@ -103,10 +131,32 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     </nav>
     <hr>
 
-    <?php if ($action === 'update'): ?>
+    <?php if ($action === 'delete'): ?>
+        <!-- DELETE CONFIRMATION VIEW -->
+        <h2>Delete Faculty</h2>
+        <p style="color: red; font-weight: bold;">
+            Warning: This will permanently delete the faculty member (<strong><?= htmlspecialchars($faculty['faculty_first_name'] . ' ' . $faculty['faculty_last_name']) ?></strong>) and their linked user account.
+        </p>
+        
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+            <p>
+                <label>Enter Manager Password to Confirm:</label><br>
+                <input type="password" name="manager_password" required>
+            </p>
+            <button type="submit" onclick="return confirm('Are you absolutely sure you want to delete this faculty?');">Confirm Delete</button>
+            <a href="faculty.php?id=<?= $facultyId ?>">Cancel</a>
+        </form>
+
+    <?php elseif ($action === 'update'): ?>
+        <!-- UPDATE FORM VIEW -->
         <h2>Update Faculty</h2>
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+            <p>
+                <label>School ID</label><br>
+                <input type="text" name="faculty_school_id" value="<?= htmlspecialchars($faculty['faculty_school_id']) ?>" required>
+            </p>
             <p>
                 <label>First Name</label><br>
                 <input type="text" name="faculty_first_name" value="<?= htmlspecialchars($faculty['faculty_first_name']) ?>" required>
@@ -117,12 +167,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             </p>
             <p>
                 <label>Department</label><br>
-                <select name="faculty_department" required>
-                    <option value="College of Information Technology" <?= $faculty['faculty_department'] === 'College of Information Technology' ? 'selected' : '' ?>>College of Information Technology</option>
-                    <option value="College of Engineering" <?= $faculty['faculty_department'] === 'College of Engineering' ? 'selected' : '' ?>>College of Engineering</option>
-                    <option value="College of Education" <?= $faculty['faculty_department'] === 'College of Education' ? 'selected' : '' ?>>College of Education</option>
-                    <option value="College of Arts and Sciences" <?= $faculty['faculty_department'] === 'College of Arts and Sciences' ? 'selected' : '' ?>>College of Arts and Sciences</option>
-                </select>
+                <input type="text" name="faculty_department" value="<?= htmlspecialchars($faculty['faculty_department']) ?>" required>
             </p>
             <p>
                 <label>Status</label><br>
@@ -146,17 +191,18 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 </select>
             </p>
             <button type="submit">Update</button>
-            <a href="faculty.php?id=<?= $faculty['faculty_id'] ?>">Cancel</a>
+            <a href="faculty.php?id=<?= $facultyId ?>">Cancel</a>
         </form>
 
     <?php else: ?>
+        <!-- READ-ONLY PROFILE VIEW -->
         <h2><?= htmlspecialchars($faculty['faculty_first_name'] . ' ' . $faculty['faculty_last_name']) ?></h2>
 
         <table border="1" cellpadding="8">
             <tbody>
                 <tr>
-                    <th>Faculty ID</th>
-                    <td><?= htmlspecialchars($faculty['faculty_id']) ?></td>
+                    <th>School ID</th>
+                    <td><?= htmlspecialchars($faculty['faculty_school_id']) ?></td>
                 </tr>
                 <tr>
                     <th>Department</th>
@@ -177,7 +223,6 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (empty($currentSpecIds)) {
                             echo "None assigned";
                         } else {
-                            // Fetch names of assigned specializations
                             $placeholders = implode(',', array_fill(0, count($currentSpecIds), '?'));
                             $stmt = $pdo->prepare("SELECT specialization_name FROM specializations WHERE specialization_id IN ($placeholders)");
                             $stmt->execute($currentSpecIds);
@@ -196,7 +241,8 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <br>
         <p>
-            <a href="faculty.php?action=update&id=<?= $faculty['faculty_id'] ?>">Edit Faculty Details</a>
+            <a href="faculty.php?action=update&id=<?= $facultyId ?>">Edit Faculty Details</a> | 
+            <a href="faculty.php?action=delete&id=<?= $facultyId ?>" style="color: red;">Delete Faculty</a>
         </p>
     <?php endif; ?>
 
