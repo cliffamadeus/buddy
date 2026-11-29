@@ -21,3 +21,6 @@ ON DELETE CASCADE;
 
 -- Clean up any existing orphaned users
 DELETE FROM users WHERE faculty_id IS NOT NULL AND faculty_id NOT IN (SELECT faculty_id FROM faculty);
+
+-- Students Middle Name
+ALTER TABLE students ADD COLUMN student_middle_name VARCHAR(50) NULL AFTER student_first_name;

@@ -20,26 +20,29 @@ if (!$student) {
 
 // Update Student
 if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $firstName = trim($_POST['student_first_name'] ?? '');
-    $lastName  = trim($_POST['student_last_name'] ?? '');
-    $course    = trim($_POST['student_course'] ?? '');
-    $status    = $_POST['student_status'] ?? 'regular';
-    $admission = $_POST['student_admission_status'] ?? 'enrolled';
-    $yearLevel = $_POST['student_year_level'] ?? '1st Year';
+    $schoolId   = trim($_POST['student_school_id'] ?? '');
+    $firstName  = trim($_POST['student_first_name'] ?? '');
+    $middleName = trim($_POST['student_middle_name'] ?? '');
+    $lastName   = trim($_POST['student_last_name'] ?? '');
+    $course     = trim($_POST['student_course'] ?? '');
+    $status     = $_POST['student_status'] ?? 'regular';
+    $admission  = $_POST['student_admission_status'] ?? 'enrolled';
+    $yearLevel  = $_POST['student_year_level'] ?? '1st Year';
 
-    if ($firstName !== '' && $lastName !== '' && $course !== '') {
+    if ($schoolId !== '' && $firstName !== '' && $lastName !== '' && $course !== '') {
         try {
+            $middleName = $middleName === '' ? null : $middleName;
+            
             // Execute Update
             $stmt = $pdo->prepare("
                 UPDATE students 
-                SET student_first_name = ?, student_last_name = ?, student_course = ?, student_status = ?, student_admission_status = ?, student_year_level = ? 
+                SET student_school_id = ?, student_first_name = ?, student_middle_name = ?, student_last_name = ?, student_course = ?, student_status = ?, student_admission_status = ?, student_year_level = ? 
                 WHERE student_id = ?
             ");
-            $stmt->execute([$firstName, $lastName, $course, $status, $admission, $yearLevel, $studentId]);
+            $stmt->execute([$schoolId, $firstName, $middleName, $lastName, $course, $status, $admission, $yearLevel, $studentId]);
 
             // Log Success
             if (isset($_SESSION['user_id'])) {
-                // Adding the ID makes it easy to search logs later
                 $logAction = 'update-student-ID-' . $studentId; 
                 logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, $logAction, 'success');
             }
@@ -84,8 +87,16 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
             <p>
+                <label>School ID</label><br>
+                <input type="text" name="student_school_id" value="<?= htmlspecialchars($student['student_school_id']) ?>" required>
+            </p>
+            <p>
                 <label>First Name</label><br>
                 <input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required>
+            </p>
+            <p>
+                <label>Middle Name (Optional)</label><br>
+                <input type="text" name="student_middle_name" value="<?= htmlspecialchars($student['student_middle_name'] ?? '') ?>">
             </p>
             <p>
                 <label>Last Name</label><br>
@@ -130,13 +141,17 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
 
     <?php else: ?>
-        <h2><?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?></h2>
+        <h2>
+            <?= htmlspecialchars($student['student_first_name']) ?> 
+            <?= !empty($student['student_middle_name']) ? htmlspecialchars($student['student_middle_name']) . ' ' : '' ?>
+            <?= htmlspecialchars($student['student_last_name']) ?>
+        </h2>
 
         <table border="1" cellpadding="8">
             <tbody>
                 <tr>
-                    <th>Student ID</th>
-                    <td><?= htmlspecialchars($student['student_id']) ?></td>
+                    <th>School ID</th>
+                    <td><?= htmlspecialchars($student['student_school_id']) ?></td>
                 </tr>
                 <tr>
                     <th>Course</th>

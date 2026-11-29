@@ -9,24 +9,27 @@ $stmt = $pdo->query("SELECT * FROM students ORDER BY student_id DESC");
 $students = $stmt->fetchAll();
 
 if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $schoolId  = trim($_POST['student_school_id'] ?? '');
-    $firstName = trim($_POST['student_first_name'] ?? '');
-    $lastName  = trim($_POST['student_last_name'] ?? '');
-    $course    = trim($_POST['student_course'] ?? '');
-    $email     = trim($_POST['user_email'] ?? '');
-    $username  = trim($_POST['user_username'] ?? '');
-    $password  = $_POST['user_password'] ?? '';
+    $schoolId   = trim($_POST['student_school_id'] ?? '');
+    $firstName  = trim($_POST['student_first_name'] ?? '');
+    $middleName = trim($_POST['student_middle_name'] ?? '');
+    $lastName   = trim($_POST['student_last_name'] ?? '');
+    $course     = trim($_POST['student_course'] ?? '');
+    $email      = trim($_POST['user_email'] ?? '');
+    $username   = trim($_POST['user_username'] ?? '');
+    $password   = $_POST['user_password'] ?? '';
 
     if ($schoolId === '' || $firstName === '' || $lastName === '' || $course === '' || $email === '' || $username === '' || $password === '') {
-        $_SESSION['alert'] = 'Please fill in all fields.';
+        $_SESSION['alert'] = 'Please fill in all required fields.';
         header('Location: students.php?action=create');
         exit;
     } else {
         $pdo->beginTransaction();
         try {
-            $stmt = $pdo->prepare("INSERT INTO students (student_school_id, student_first_name, student_last_name, student_course) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$schoolId, $firstName, $lastName, $course]);
-            $studentId = (int) $pdo->lastInsertId(); // This is the internal DB ID
+            $stmt = $pdo->prepare("INSERT INTO students (student_school_id, student_first_name, student_middle_name, student_last_name, student_course) VALUES (?, ?, ?, ?, ?)");
+            // If middle name is empty, pass null
+            $middleName = $middleName === '' ? null : $middleName;
+            $stmt->execute([$schoolId, $firstName, $middleName, $lastName, $course]);
+            $studentId = (int) $pdo->lastInsertId();
 
             $stmt = $pdo->prepare("INSERT INTO users (student_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 0)");
             $stmt->execute([$studentId, $email, $username, password_hash($password, PASSWORD_DEFAULT)]);
@@ -40,7 +43,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-student', 'success');
         $_SESSION['alert'] = 'Student and user created successfully.';
-        // We still use the internal DB ID for the redirect URL to prevent URL encoding issues with the custom school ID
         header("Location: student.php?id=$studentId");
         exit;
     }
@@ -61,10 +63,9 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
             <h3>Student Details</h3>
-            <!-- Manual School ID Input -->
             <p><label>School ID</label><br><input type="text" name="student_school_id" placeholder="e.g. 2023-00123" required></p>
-            
             <p><label>First Name</label><br><input type="text" name="student_first_name" required></p>
+            <p><label>Middle Name (Optional)</label><br><input type="text" name="student_middle_name"></p>
             <p><label>Last Name</label><br><input type="text" name="student_last_name" required></p>
             <p>
                 <label>Course</label><br>
@@ -104,7 +105,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         <table border="1" cellpadding="8">
             <thead>
                 <tr>
-                    <!-- Displaying the Manual School ID instead of the internal DB ID -->
                     <th>School ID</th><th>Name</th><th>Course</th><th>Year Level</th><th>Status</th><th>Admission</th><th>Actions</th>
                 </tr>
             </thead>
@@ -112,7 +112,11 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php foreach ($students as $student): ?>
                     <tr>
                         <td><?= htmlspecialchars($student['student_school_id']) ?></td>
-                        <td><?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?></td>
+                        <td>
+                            <?= htmlspecialchars($student['student_first_name']) ?> 
+                            <?= !empty($student['student_middle_name']) ? htmlspecialchars($student['student_middle_name']) . ' ' : '' ?>
+                            <?= htmlspecialchars($student['student_last_name']) ?>
+                        </td>
                         <td><?= htmlspecialchars($student['student_course']) ?></td>
                         <td><?= htmlspecialchars($student['student_year_level']) ?></td>
                         <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>

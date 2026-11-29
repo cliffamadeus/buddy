@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
             if ($bom !== "\xEF\xBB\xBF") rewind($handle);
             fgetcsv($handle); // skip header
 
-            $stmtStudent = $pdo->prepare("INSERT INTO students (student_school_id, student_first_name, student_last_name, student_course) VALUES (?, ?, ?, ?)");
+            $stmtStudent = $pdo->prepare("INSERT INTO students (student_school_id, student_last_name, student_first_name, student_middle_name, student_course) VALUES (?, ?, ?, ?, ?)");
             $stmtUser = $pdo->prepare("INSERT INTO users (student_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 0)");
             
             $successCount = 0;
@@ -36,16 +36,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
             
             while (($data = fgetcsv($handle)) !== FALSE) {
                 if (empty($data[0])) continue; 
-                $schoolId  = trim($data[0]);
-                $firstName = trim($data[1]);
-                $lastName  = trim($data[2]);
-                $course    = trim($data[3]);
-                $email     = trim($data[4]);
+                
+                // Map the reordered columns
+                $schoolId   = trim($data[0]);
+                $lastName   = trim($data[1]);
+                $firstName  = trim($data[2]);
+                $middleName = trim($data[3]);
+                $middleName = $middleName === '' ? null : $middleName; // Handle empty middle name
+                $course     = trim($data[4]);
+                $email      = trim($data[5]);
 
                 // Auto-generate Username from First Name
                 $username = strtolower($firstName);
 
-                $stmtStudent->execute([$schoolId, $firstName, $lastName, $course]);
+                $stmtStudent->execute([$schoolId, $lastName, $firstName, $middleName, $course]);
                 $studentId = (int)$pdo->lastInsertId();
                 
                 $stmtUser->execute([$studentId, $email, $username, $defaultPassword]);
@@ -100,8 +104,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
         while (($data = fgetcsv($handle)) !== FALSE && $rowCount < 100) {
             if (empty($data[0])) continue;
             
-            // Ensure 5 columns for student import
-            if (count($data) < 5) {
+            // Ensure 6 columns
+            if (count($data) < 6) {
                 $_SESSION['alert'] = "Error on row " . ($rowCount + 2) . ": Missing columns.";
                 $hasErrors = true; break;
             }
@@ -111,9 +115,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
                 $data[$key] = trim(preg_replace('/\s+/', ' ', $val));
             }
             
-            // Inject auto-generated username and password
-            $data[5] = strtolower($data[1]); // Username from First Name
-            $data[6] = 'password123';        // Password
+            // Inject auto-generated username and password for preview
+            // Note: First Name is now at index 2 ($data[2])
+            $data[6] = strtolower($data[2]); // Username from First Name
+            $data[7] = 'password123';        // Password
             
             $previewData[] = $data;
             $rowCount++;
@@ -140,8 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
 
     <?php if ($previewData === null): ?>
         <h2>Step 1: Upload CSV</h2>
-        <p>Format: <strong>student_school_id, student_first_name, student_last_name, student_course, user_email</strong></p>
-        <p><em>Note: Username is auto-generated as the lowercase first name, and password defaults to 'password123'.</em></p>
+        <p>Format: <strong>student_school_id, student_last_name, student_first_name, student_middle_name, student_course, user_email</strong></p>
+        <p><em>Note: Username is auto-generated from the First Name, and password defaults to 'password123'. Middle name can be left blank.</em></p>
         <form method="POST" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
             <p><input type="file" name="csv_file" accept=".csv" required></p>
@@ -151,12 +156,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
         <h2>Step 2: Preview & Confirm</h2>
         <table border="1" cellpadding="8" style="margin-bottom: 20px;">
             <thead>
-                <tr><th>School ID</th><th>First Name</th><th>Last Name</th><th>Course</th><th>Email</th><th>Username (Auto)</th><th>Password (Auto)</th></tr>
+                <tr>
+                    <th>School ID</th><th>Last Name</th><th>First Name</th><th>Middle Name</th><th>Course</th><th>Email</th><th>Username (Auto)</th><th>Password (Auto)</th>
+                </tr>
             </thead>
             <tbody>
                 <?php foreach ($previewData as $row): ?>
                     <tr>
-                        <?php for($i=0; $i<7; $i++): ?>
+                        <?php for($i=0; $i<8; $i++): ?>
                             <td><?= htmlspecialchars($row[$i] ?? '') ?></td>
                         <?php endfor; ?>
                     </tr>
