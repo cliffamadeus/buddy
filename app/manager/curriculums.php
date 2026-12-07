@@ -49,12 +49,6 @@ if ($action === 'delete' && $curriculumId > 0) {
     <h1>Curriculums</h1>
     <nav>
         <a href="index.php">Dashboard</a> |
-        <a href="students.php">Students</a> |
-        <a href="faculties.php">Faculties</a> |
-        <a href="books.php">Books</a> |
-        <a href="borrow.php">Borrow</a> |
-        <a href="subjects.php">Subjects</a> |
-        <a href="curriculums.php">Curriculums</a>
     </nav>
     <hr>
 

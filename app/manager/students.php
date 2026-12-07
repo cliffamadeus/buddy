@@ -54,7 +54,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <h1>Students</h1>
     <nav>
-        <a href="index.php">Dashboard</a> | <a href="books.php">Books</a> | <a href="borrow.php">Borrow</a>
+        <a href="index.php">Dashboard</a> |
     </nav>
     <hr>
 
