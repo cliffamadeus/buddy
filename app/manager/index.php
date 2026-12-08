@@ -27,7 +27,7 @@ requireCsrfToken();
             <li><a href="faculty/index.php">Manage Faculty</a></li>
             <li><a href="students/index.php">Manage Students</a></li>
             <li><a href="curriculum/index.php">Manage Curriculum</a></li>
-            <li><a href="subjects.php">Manage Subjects</a></li>
+            <li><a href="subjects/index.php">Manage Subjects</a></li>
         </ul>
     </nav>
 </body>
