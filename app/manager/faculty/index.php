@@ -1,5 +1,5 @@
 <?php
-require '../../config/config.php';
+require '../../../config/config.php';
 requireRole('manager');
 requireCsrfToken();
 
@@ -70,7 +70,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         
         logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-faculty-ID-' . $facultyId, 'success');
         $_SESSION['alert'] = 'Faculty and user created successfully.';
-        header("Location: faculty-view.php?id=$facultyId");
+        header("Location: view.php?id=$facultyId");
         exit;
     }
 }
@@ -80,7 +80,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <head><meta charset="UTF-8"><title>Faculties</title></head>
 <body>
     <h1>Faculties</h1>
-    <nav><a href="index.php">Dashboard</a>
+    <nav><a href="../index.php">Dashboard</a>
     <hr>
     <?php if ($action === 'create'): ?>
         <h2>Add Faculty</h2>
@@ -128,8 +128,8 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         </script>
     <?php else: ?>
         <p>
-            <a href="faculties.php?action=create">Add Faculty</a> | 
-            <a href="import-faculty-view.php">Import Faculties via CSV</a>
+            <a href="index.php?action=create">Add Faculty</a> | 
+            <a href="import-faculty.php">Import Faculties via CSV</a>
         </p>
         <table border="1" cellpadding="8">
             <thead>
@@ -145,7 +145,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         <td><?= htmlspecialchars($faculty['faculty_department']) ?></td>
                         <td><?= htmlspecialchars(ucwords($faculty['faculty_status'])) ?></td>
                         <td><?= htmlspecialchars($faculty['faculty_school_year']) ?></td>
-                        <td><a href="faculty-view.php?id=<?= $faculty['faculty_id'] ?>">View / Edit</a></td>
+                        <td><a href="view.php?id=<?= $faculty['faculty_id'] ?>">View / Edit</a></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

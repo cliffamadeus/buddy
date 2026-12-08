@@ -1,6 +1,6 @@
 <?php
 
-require '../../config/config.php';
+require '../../../config/config.php';
 
 requireRole('manager');
 requireCsrfToken();
@@ -123,11 +123,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <h1>Faculty Profile</h1>
     <nav>
-        <a href="index.php">Dashboard</a> |
-        <a href="students.php">Students</a> |
-        <a href="faculty.php">Faculties List</a> |
-        <a href="books.php">Books</a> |
-        <a href="borrow.php">Borrow</a>
+        <a href="index.php">Back to Faculty</a> |
     </nav>
     <hr>
 
