@@ -69,7 +69,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Student Profile - Library System</title>
+    <title>Student Profile</title>
 </head>
 <body>
     <h1>Student Profile</h1>

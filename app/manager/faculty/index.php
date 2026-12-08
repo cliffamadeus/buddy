@@ -77,9 +77,9 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><title>Faculties</title></head>
+<head><meta charset="UTF-8"><title>Faculty</title></head>
 <body>
-    <h1>Faculties</h1>
+    <h1>Faculty</h1>
     <nav><a href="../index.php">Dashboard</a>
     <hr>
     <?php if ($action === 'create'): ?>

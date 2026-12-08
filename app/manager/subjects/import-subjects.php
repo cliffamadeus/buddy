@@ -174,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Import Subjects - Library System</title>
+    <title>Import Subjects</title>
 </head>
 <body>
     <h1>Import Subjects via CSV</h1>
