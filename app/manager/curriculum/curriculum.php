@@ -1,6 +1,6 @@
 <?php
 
-require '../../config/config.php';
+require '../../../config/config.php';
 
 requireRole('manager');
 requireCsrfToken();
@@ -91,8 +91,8 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
 <body>
     <h1>Curriculum: <?= htmlspecialchars($curriculum['curriculum_name']) ?></h1>
     <nav>
-        <a href="index.php">Dashboard</a> |
-        <a href="curriculums.php">Back to Curriculums</a>
+        <a href="../index.php">Dashboard</a> |
+        <a href="index.php">Back to Curriculums</a>
     </nav>
     <hr>
 

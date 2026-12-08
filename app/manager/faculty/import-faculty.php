@@ -1,5 +1,5 @@
 <?php
-require '../../config/config.php';
+require '../../../config/config.php';
 requireRole('manager');
 requireCsrfToken();
 
@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
 
     if (!$user || !password_verify($password, $user['user_password'])) {
         $_SESSION['alert'] = 'Incorrect password. Import cancelled.';
-        header('Location: import-faculties.php'); exit;
+        header('Location: import-faculty.php'); exit;
     }
 
     $filePath = $tempDir . $tempFileName;
@@ -63,11 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
         } catch (PDOException $e) {
             $pdo->rollBack();
             $_SESSION['alert'] = ($e->errorInfo[1] === 1062) ? 'Import failed: Duplicate School ID, Email, or Username (First Name) found.' : 'Import failed: Database error.';
-            header('Location: import-faculties.php'); exit;
+            header('Location: import-faculty.php'); exit;
         }
     } else {
         $_SESSION['alert'] = 'Temporary file expired. Please upload again.';
-        header('Location: import-faculties.php'); exit;
+        header('Location: import-faculty.php'); exit;
     }
 }
 
@@ -77,7 +77,7 @@ $tempFileName = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
     if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
         $_SESSION['alert'] = 'Please upload a valid CSV file.';
-        header('Location: import-faculties.php'); exit;
+        header('Location: import-faculty.php'); exit;
     }
 
     $file = $_FILES['csv_file']['tmp_name'];
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
         if (!$headers) {
             $_SESSION['alert'] = 'The uploaded CSV file is empty.';
             @unlink($tempDir . $tempFileName);
-            header('Location: import-faculties.php'); exit;
+            header('Location: import-faculty.php'); exit;
         }
         
         $previewData = [];
@@ -124,11 +124,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
 
         if ($hasErrors) {
             @unlink($tempDir . $tempFileName);
-            header('Location: import-faculties.php'); exit;
+            header('Location: import-faculty.php'); exit;
         }
     } else {
         $_SESSION['alert'] = 'Failed to save temporary file.';
-        header('Location: import-faculties.php'); exit;
+        header('Location: import-faculty.php'); exit;
     }
 }
 ?>
@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
             <h3>Confirm Import</h3>
             <p><label>Enter Manager Password:</label><br><input type="password" name="manager_password" required></p>
             <button type="submit" name="confirm_import" onclick="return confirm('Import these faculties?');">Confirm & Import</button>
-            <a href="import-faculties.php">Cancel</a>
+            <a href="import-faculty.php">Cancel</a>
         </form>
     <?php endif; ?>
     <?php if (isset($_SESSION['alert'])): ?><script>alert(<?= json_encode($_SESSION['alert']) ?>);</script><?php unset($_SESSION['alert']); ?><?php endif; ?>

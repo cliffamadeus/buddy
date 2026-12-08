@@ -1,6 +1,6 @@
 <?php
 
-require '../../config/config.php';
+require '../../../config/config.php';
 
 requireRole('manager');
 requireCsrfToken();
@@ -40,12 +40,12 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->commit();
             logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-subject-ID-' . $newSubjectId, 'success');
             $_SESSION['alert'] = 'Subject created successfully.';
-            header('Location: subjects.php');
+            header('Location: index.php');
             exit;
         } catch (PDOException $e) {
             $pdo->rollBack();
             $_SESSION['alert'] = ($e->errorInfo[1] === 1062) ? 'Subject code already exists.' : 'Error creating subject.';
-            header('Location: subjects.php?action=create');
+            header('Location: index.php?action=create');
             exit;
         }
     }
@@ -87,12 +87,12 @@ if ($action === 'update' && $subjectId > 0) {
                 $pdo->commit();
                 logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-subject-ID-' . $subjectId, 'success');
                 $_SESSION['alert'] = 'Subject updated successfully.';
-                header('Location: subjects.php');
+                header('Location: index.php');
                 exit;
             } catch (PDOException $e) {
                 $pdo->rollBack();
                 $_SESSION['alert'] = 'Error updating subject.';
-                header("Location: subjects.php?action=update&id=$subjectId");
+                header("Location: index.php?action=update&id=$subjectId");
                 exit;
             }
         }
@@ -105,7 +105,7 @@ if ($action === 'delete' && $subjectId > 0) {
     $stmt->execute([$subjectId]);
     logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'delete-subject-ID-' . $subjectId, 'success');
     $_SESSION['alert'] = 'Subject deleted successfully.';
-    header('Location: subjects.php');
+    header('Location: index.php');
     exit;
 }
 ?>
@@ -114,7 +114,7 @@ if ($action === 'delete' && $subjectId > 0) {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Subjects - Library System</title>
+    <title>Subjects/title>
     <style>
         /* Styling for the custom searchable multi-select */
         .searchable-select { position: relative; width: 100%; max-width: 400px; }
@@ -141,13 +141,7 @@ if ($action === 'delete' && $subjectId > 0) {
 <body>
     <h1>Subjects</h1>
     <nav>
-        <a href="index.php">Dashboard</a> |
-        <a href="students.php">Students</a> |
-        <a href="faculties.php">Faculties</a> |
-        <a href="books.php">Books</a> |
-        <a href="borrow.php">Borrow</a> |
-        <a href="subjects.php">Subjects</a> |
-        <a href="curriculums.php">Curriculums</a>
+        <a href="../index.php">Manager Dashboard</a> |
     </nav>
     <hr>
 
@@ -197,7 +191,7 @@ if ($action === 'delete' && $subjectId > 0) {
             </p>
 
             <button type="submit">Save</button>
-            <a href="subjects.php">Cancel</a>
+            <a href="index.php">Cancel</a>
         </form>
 
         <script>
@@ -304,7 +298,7 @@ if ($action === 'delete' && $subjectId > 0) {
 
     <?php else: ?>
         <p>
-            <a href="subjects.php?action=create">Add Subject</a> | 
+            <a href="index.php?action=create">Add Subject</a> | 
             <a href="import-subjects.php">Import Subjects via CSV</a>
         </p>
         <table border="1" cellpadding="8">
@@ -342,8 +336,8 @@ if ($action === 'delete' && $subjectId > 0) {
                             ?>
                         </td>
                         <td>
-                            <a href="subjects.php?action=update&id=<?= $subject['subject_id'] ?>">Edit</a> |
-                            <a href="subjects.php?action=delete&id=<?= $subject['subject_id'] ?>" onclick="return confirm('Delete this subject?');">Delete</a>
+                            <a href="index.php?action=update&id=<?= $subject['subject_id'] ?>">Edit</a> |
+                            <a href="index.php?action=delete&id=<?= $subject['subject_id'] ?>" onclick="return confirm('Delete this subject?');">Delete</a>
                         </td>
                     </tr>
                 <?php endforeach; ?>

@@ -1,5 +1,5 @@
 <?php
-require '../../config/config.php';
+require '../../../config/config.php';
 requireRole('manager');
 requireCsrfToken();
 
@@ -20,7 +20,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($schoolId === '' || $firstName === '' || $lastName === '' || $course === '' || $email === '' || $username === '' || $password === '') {
         $_SESSION['alert'] = 'Please fill in all required fields.';
-        header('Location: students.php?action=create');
+        header('Location: index.php?action=create');
         exit;
     } else {
         $pdo->beginTransaction();
@@ -38,7 +38,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $e) {
             $pdo->rollBack();
             $_SESSION['alert'] = ($e->errorInfo[1] === 1062) ? 'School ID, Email, or Username is already taken.' : 'Could not create student.';
-            header('Location: students.php?action=create');
+            header('Location: index.php?action=create');
             exit;
         }
         logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-student', 'success');
@@ -54,7 +54,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <h1>Students</h1>
     <nav>
-        <a href="index.php">Dashboard</a> | <a href="books.php">Books</a> | <a href="borrow.php">Borrow</a>
+        <a href="../index.php">Manager Dashboard</a> |
     </nav>
     <hr>
 
@@ -87,7 +87,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <label><input type="checkbox" id="toggle_default_password" onclick="toggleDefaultPassword()"> Use default password (password123)</label>
             </p>
             <button type="submit">Save</button>
-            <a href="students.php">Cancel</a>
+            <a href="index.php">Cancel</a>
         </form>
         <script>
             function toggleDefaultPassword() {
@@ -99,7 +99,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         </script>
     <?php else: ?>
         <p>
-            <a href="students.php?action=create">Add Student</a> | 
+            <a href="index.php?action=create">Add Student</a> | 
             <a href="import-students.php">Import Students via CSV</a>
         </p>
         <table border="1" cellpadding="8">

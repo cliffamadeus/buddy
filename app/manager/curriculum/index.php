@@ -1,6 +1,6 @@
 <?php
 
-require '../../config/config.php';
+require '../../../config/config.php';
 
 requireRole('manager');
 requireCsrfToken();
@@ -34,7 +34,7 @@ if ($action === 'delete' && $curriculumId > 0) {
     $stmt->execute([$curriculumId]);
     logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'delete-curriculum-ID-' . $curriculumId, 'success');
     $_SESSION['alert'] = 'Curriculum deleted successfully.';
-    header('Location: curriculums.php');
+    header('Location: index.php');
     exit;
 }
 ?>
@@ -43,18 +43,12 @@ if ($action === 'delete' && $curriculumId > 0) {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Curriculums - Library System</title>
+    <title>Curriculums</title>
 </head>
 <body>
     <h1>Curriculums</h1>
     <nav>
-        <a href="index.php">Dashboard</a> |
-        <a href="students.php">Students</a> |
-        <a href="faculties.php">Faculties</a> |
-        <a href="books.php">Books</a> |
-        <a href="borrow.php">Borrow</a> |
-        <a href="subjects.php">Subjects</a> |
-        <a href="curriculums.php">Curriculums</a>
+        <a href="../index.php">Manager Dashboard</a> |
     </nav>
     <hr>
 
@@ -67,11 +61,11 @@ if ($action === 'delete' && $curriculumId > 0) {
                 <input type="text" name="curriculum_name" placeholder="e.g., BSIT 2026-2027" required>
             </p>
             <button type="submit">Create</button>
-            <a href="curriculums.php">Cancel</a>
+            <a href="index.php">Cancel</a>
         </form>
 
     <?php else: ?>
-        <p><a href="curriculums.php?action=create">Add Curriculum</a></p>
+        <p><a href="index.php?action=create">Add Curriculum</a></p>
         <table border="1" cellpadding="8">
             <thead>
                 <tr>
