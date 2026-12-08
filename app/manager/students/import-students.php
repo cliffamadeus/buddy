@@ -1,5 +1,5 @@
 <?php
-require '../../config/config.php';
+require '../../../config/config.php';
 requireRole('manager');
 requireCsrfToken();
 
@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
 <head><meta charset="UTF-8"><title>Import Students</title></head>
 <body>
     <h1>Import Students via CSV</h1>
-    <nav><a href="index.php">Dashboard</a> | <a href="students.php">Back to Students</a></nav>
+    <nav><a href="index.php">Dashboard</a> | <a href="index.php">Back to Students</a></nav>
     <hr>
 
     <?php if ($previewData === null): ?>
