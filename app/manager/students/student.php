@@ -589,7 +589,7 @@ if ($student['curriculum_id']) {
                     <p style="color: red; text-align: center; padding: 20px;">No curriculum assigned. Please edit student details to assign a curriculum before managing grades.</p>
                 <?php else: ?>
                     
-                    <form method="POST" id="gradeForm" action="student.php?id=<?= $secureId ?>&tab=grades">
+                    <form method="POST" id="gradeForm" action="student.php?id=<?= $secureId ?>&tab=grades" autocomplete="off">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
                         
                         <?php if (empty($groupedGrades)): ?>
@@ -660,6 +660,11 @@ if ($student['curriculum_id']) {
                                                            name="grades[<?= $sub['subject_id'] ?>]" 
                                                            value="<?= htmlspecialchars($currentGrade) ?>" 
                                                            placeholder="1.0 - 5.0"
+                                                           autocomplete="off"
+                                                           autocorrect="off"
+                                                           autocapitalize="characters"
+                                                           spellcheck="false"
+                                                           maxlength="4"
                                                            data-subject-id="<?= $sub['subject_id'] ?>"
                                                            data-original-value="<?= htmlspecialchars($currentGrade) ?>"
                                                            disabled>
@@ -753,6 +758,35 @@ if ($student['curriculum_id']) {
     <script>
         let isEditMode = false;
 
+        // Grade input filter: only 1-5 as the first digit, a single ".", up to 2 decimals,
+        // or the letters of "INC" (Incomplete). Everything else is dropped as the user types.
+        function sanitizeGrade(raw) {
+            let v = raw.toUpperCase().replace(/\s/g, '');
+
+            // Partial or full "INC"
+            if (v !== '' && /^[INC]+$/.test(v) && 'INC'.startsWith(v)) {
+                return v;
+            }
+
+            // Numeric: keep digits and dots only
+            v = v.replace(/[^0-9.]/g, '');
+
+            // First character must be 1-5
+            if (v !== '' && !/^[1-5]/.test(v)) {
+                v = v.replace(/^[^1-5]+/, '');
+            }
+
+            // Only one decimal point
+            const firstDot = v.indexOf('.');
+            if (firstDot !== -1) {
+                v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '');
+                // Max 2 decimal places
+                v = v.slice(0, firstDot + 3);
+            }
+
+            return v;
+        }
+
         function toggleEditMode() {
             isEditMode = !isEditMode;
             const inputs = document.querySelectorAll('.grade-input');
@@ -833,7 +867,15 @@ if ($student['curriculum_id']) {
         });
 
         document.querySelectorAll('.grade-input').forEach(input => {
-            input.addEventListener('input', function() {
+            input.addEventListener('input', function(e) {
+                // Filter what the user types or pastes (programmatic resets are left untouched)
+                if (e.isTrusted) {
+                    const clean = sanitizeGrade(this.value);
+                    if (clean !== this.value) {
+                        this.value = clean;
+                    }
+                }
+
                 const val = this.value.toUpperCase().trim();
                 const subjectId = this.getAttribute('data-subject-id');
                 const statusCell = document.getElementById(`status-${subjectId}`);
