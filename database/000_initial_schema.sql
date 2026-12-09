@@ -103,3 +103,8 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
 
     UNIQUE KEY uniq_pending_per_user (user_id, reset_pending_marker)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 4. Add faculty_id to users table
+ALTER TABLE users 
+ADD COLUMN faculty_id INT NULL AFTER student_id,
+ADD CONSTRAINT fk_users_faculty FOREIGN KEY (faculty_id) REFERENCES faculty(faculty_id) ON DELETE SET NULL;
