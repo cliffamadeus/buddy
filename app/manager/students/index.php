@@ -55,6 +55,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     <h1>Students</h1>
     <nav>
         <a href="../index.php">Manager Dashboard</a> |
+        <a href="grades.php">Grades</a> |
     </nav>
     <hr>
 
