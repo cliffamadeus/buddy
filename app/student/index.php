@@ -95,8 +95,14 @@ $groupedGrades = [];
 $grandTotalUnits = 0;
 $globalTakenUnits = 0;
 
+$nextSemesterName = '';
+$nextSemesterMaxUnits = 0;
+$subjectsToTake = [];
+$totalUnitsToEnroll = 0;
+
 if (($section === 'grades' || $section === 'plan') && $profile && !empty($profile['curriculum_id'])) {
     
+    // 1. Fetch all curriculum subjects and student grades
     $stmt = $pdo->prepare("
         SELECT 
             cs.year_level, 
@@ -116,7 +122,12 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
     $stmt->execute([$profile['student_id'], $profile['curriculum_id']]);
     $allCurriculumSubjects = $stmt->fetchAll();
 
+    $semesterTotals = [];
+    $subjectGradeMap = []; // Map subject_id to grade
+
     foreach ($allCurriculumSubjects as $sub) {
+        $subjectGradeMap[$sub['subject_id']] = $sub['grade'];
+        
         $groupKey = $sub['year_level'] . ' - ' . $sub['semester'];
         if (!isset($groupedGrades[$groupKey])) {
             $groupedGrades[$groupKey] = [
@@ -132,6 +143,91 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
         
         $groupedGrades[$groupKey]['subjects'][] = $sub;
         $grandTotalUnits += (int)$sub['subject_units'];
+
+        $block = $sub['year_level'] . '-' . $sub['semester'];
+        if (!isset($semesterTotals[$block])) {
+            $semesterTotals[$block] = 0;
+        }
+        $semesterTotals[$block] += (int)$sub['subject_units'];
+    }
+
+    // 2. Fetch Prerequisites Map
+    $stmt = $pdo->prepare("
+        SELECT sp.subject_id, sp.prerequisite_subject_id 
+        FROM subject_prerequisites sp
+        JOIN curriculum_subjects cs ON sp.subject_id = cs.subject_id
+        WHERE cs.curriculum_id = ?
+    ");
+    $stmt->execute([$profile['curriculum_id']]);
+    $prereqs = $stmt->fetchAll();
+    
+    $prereqMap = [];
+    foreach ($prereqs as $p) {
+        $prereqMap[$p['subject_id']][] = (int)$p['prerequisite_subject_id'];
+    }
+
+    // 3. Logic for "Next Semester" Course Plan
+    if ($section === 'plan') {
+        // Target the immediate 1st Semester of the student's current year
+        $nextYear = $profile['student_year_level'];
+        $nextSem = '1st Semester'; 
+        
+        if ($nextYear === '4th Year') {
+            $nextSem = '1st Semester';
+        }
+
+        $nextSemesterName = $nextYear . ' - ' . $nextSem;
+        $nextBlockKey = $nextYear . '-' . $nextSem;
+        $nextSemesterMaxUnits = $semesterTotals[$nextBlockKey] ?? 28;
+
+        // Gather failed subjects (retakes) first
+        foreach ($allCurriculumSubjects as $sub) {
+            if ($sub['grade'] !== null && (float)$sub['grade'] > 3.00) {
+                $subjectsToTake[] = [
+                    'code' => $sub['subject_code'],
+                    'title' => $sub['subject_title'],
+                    'units' => (int)$sub['subject_units'],
+                    'type' => 'Retake',
+                    'priority' => 'High'
+                ];
+                $totalUnitsToEnroll += (int)$sub['subject_units'];
+            }
+        }
+
+        // Gather new subjects for the targeted semester
+        foreach ($allCurriculumSubjects as $sub) {
+            if ($sub['year_level'] === $nextYear && $sub['semester'] === $nextSem) {
+                if ($sub['grade'] === null) {
+                    
+                    // Check Prerequisites
+                    $prereqMet = true;
+                    if (isset($prereqMap[$sub['subject_id']])) {
+                        foreach ($prereqMap[$sub['subject_id']] as $reqId) {
+                            $reqGrade = $subjectGradeMap[$reqId] ?? null;
+                            // Prerequisite must be taken AND passed
+                            if ($reqGrade === null || (float)$reqGrade > 3.00) {
+                                $prereqMet = false;
+                                break;
+                            }
+                        }
+                    }
+
+                    // Only add if prerequisites are met and units don't exceed max
+                    if ($prereqMet) {
+                        if (($totalUnitsToEnroll + (int)$sub['subject_units']) <= $nextSemesterMaxUnits) {
+                            $subjectsToTake[] = [
+                                'code' => $sub['subject_code'],
+                                'title' => $sub['subject_title'],
+                                'units' => (int)$sub['subject_units'],
+                                'type' => 'New',
+                                'priority' => 'Normal'
+                            ];
+                            $totalUnitsToEnroll += (int)$sub['subject_units'];
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 ?>
@@ -197,7 +293,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
         .status-inc { color: blue; font-weight: bold; }
         .status-ungraded { color: #666; font-style: italic; }
         
-        /* Course Plan Retake Highlight */
+        /* Course Plan Highlight */
         .row-retake { background-color: #f8d7da; border-left: 4px solid #dc3545; }
         .row-retake td { color: #721c24; }
         
@@ -298,66 +394,41 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
                 <?php elseif ($section === 'plan'): ?>
                     <!-- COURSE PLAN VIEW -->
                     <h2>Course Plan</h2>
-                    <p style="color: #666; margin-bottom: 20px;">This is the complete curriculum for your course. Subjects highlighted in <strong style="color: #dc3545;">red</strong> have been failed and need to be retaken.</p>
+                    <p style="color: #666; margin-bottom: 20px;">Based on your standing as a <strong><?= htmlspecialchars($profile['student_year_level']) ?></strong>, these are the subjects you should enroll in for <strong><?= htmlspecialchars($nextSemesterName) ?></strong>.</p>
 
-                    <?php if (empty($groupedGrades)): ?>
+                    <?php if (empty($profile['curriculum_id'])): ?>
                         <p style="text-align: center; color: #666;">No curriculum is assigned.</p>
+                    <?php elseif (empty($subjectsToTake)): ?>
+                        <p style="text-align: center; color: #666;">No subjects available for the upcoming semester based on your current standing and passed prerequisites.</p>
                     <?php else: ?>
                         
-                        <?php 
-                        $yearNames = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
-                        $semNames = ['1st Semester', '2nd Semester', 'Summer'];
+                        <div class="group-header">
+                            <span>Subjects to Enroll</span>
+                            <span>Total Units: <?= $totalUnitsToEnroll ?> / <?= $nextSemesterMaxUnits ?></span>
+                        </div>
                         
-                        // Re-order the array to match a standard timeline
-                        $orderedGroups = [];
-                        foreach ($yearNames as $year) {
-                            foreach ($semNames as $sem) {
-                                $key = $year . ' - ' . $sem;
-                                if (isset($groupedGrades[$key])) {
-                                    $orderedGroups[$key] = $groupedGrades[$key];
-                                }
-                            }
-                        }
-
-                        foreach ($orderedGroups as $groupName => $groupData): 
-                            $subjectsList = $groupData['subjects'];
-                        ?>
-                            <div class="group-header">
-                                <span><?= htmlspecialchars($groupName) ?></span>
-                            </div>
-                            
-                            <table class="eos-table">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 15%;">Code</th>
-                                        <th style="width: 55%;">Descriptive Title</th>
-                                        <th style="width: 15%;">Units</th>
-                                        <th style="width: 15%;">Status</th>
+                        <table class="eos-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 15%;">Code</th>
+                                    <th style="width: 55%;">Descriptive Title</th>
+                                    <th style="width: 15%;">Units</th>
+                                    <th style="width: 15%;">Type</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($subjectsToTake as $sub): 
+                                    $rowClass = ($sub['type'] === 'Retake') ? 'row-retake' : '';
+                                ?>
+                                    <tr class="<?= $rowClass ?>">
+                                        <td><strong><?= htmlspecialchars($sub['code']) ?></strong></td>
+                                        <td><?= htmlspecialchars($sub['title']) ?></td>
+                                        <td><?= htmlspecialchars($sub['units']) ?></td>
+                                        <td><strong><?= htmlspecialchars($sub['type']) ?></strong></td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($subjectsList as $sub): 
-                                        $grade = $sub['grade'];
-                                        $isFailed = ($grade !== null && (float)$grade > 3.00);
-                                        $rowClass = $isFailed ? 'row-retake' : '';
-                                        
-                                        $statusDisplay = '<span style="color: #888; font-style: italic;">To be taken</span>';
-                                        if ($grade !== null) {
-                                            if (strtoupper($grade) === 'INC') { $statusDisplay = '<span style="color: blue; font-weight: bold;">Incomplete</span>'; }
-                                            elseif ((float)$grade <= 3.00) { $statusDisplay = '<span style="color: green; font-weight: bold;">Passed</span>'; }
-                                            else { $statusDisplay = '<span style="color: red; font-weight: bold;">Failed (Retake)</span>'; }
-                                        }
-                                    ?>
-                                        <tr class="<?= $rowClass ?>">
-                                            <td><strong><?= htmlspecialchars($sub['subject_code']) ?></strong></td>
-                                            <td><?= htmlspecialchars($sub['subject_title']) ?></td>
-                                            <td><?= htmlspecialchars($sub['subject_units']) ?></td>
-                                            <td><?= $statusDisplay ?></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        <?php endforeach; ?>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                         
                     <?php endif; ?>
 
