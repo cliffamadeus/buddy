@@ -58,13 +58,15 @@ if ($action === 'add_bulk' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// REMOVE Subject from Curriculum
-if ($action === 'remove') {
+// REMOVE Subject from Curriculum (AJAX Endpoint)
+if ($action === 'remove_ajax') {
     $subjectId = (int) ($_GET['subject_id'] ?? 0);
     $stmt = $pdo->prepare("DELETE FROM curriculum_subjects WHERE curriculum_id = ? AND subject_id = ?");
     $stmt->execute([$curriculumId, $subjectId]);
-    $_SESSION['alert'] = 'Subject removed from curriculum.';
-    header("Location: curriculum.php?id=$curriculumId");
+    
+    logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, "remove-subject-from-curriculum-ID-{$curriculumId}", 'success');
+    
+    echo json_encode(['status' => 'success']);
     exit;
 }
 
@@ -78,6 +80,9 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$curriculumId]);
 $assignedSubjects = $stmt->fetchAll();
+
+// Extract assigned IDs to hide them from the left panel on initial load
+$assignedIds = array_column($assignedSubjects, 'subject_id');
 
 // Group assigned subjects by Year and Semester
 $groupedSubjects = [];
@@ -104,7 +109,6 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
         .eos-table th, .eos-table td { border: 1px solid #000; padding: 8px; text-align: left; font-size: 0.9em; }
         .eos-header { background-color: #8cc63f; text-align: center; font-weight: bold; }
         
-        /* Multi-select styling */
         .subject-search { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
         .subject-list-container { max-height: 400px; overflow-y: auto; border: 1px solid #ccc; background: #fff; margin-bottom: 15px; }
         .subject-item { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 0.9em; }
@@ -113,12 +117,13 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
         
         .semester-container { display: flex; gap: 15px; margin-bottom: 20px; }
         .semester-col { flex: 1; min-width: 250px; }
+        .btn-remove { background: none; border: none; color: red; font-size: 1.2em; cursor: pointer; font-weight: bold; text-decoration: none; }
+        .btn-remove:hover { color: darkred; }
     </style>
 </head>
 <body>
     <h1>Curriculum: <?= htmlspecialchars($curriculum['curriculum_name']) ?></h1>
     <nav>
-        <a href="../../index.php">Dashboard</a> |
         <a href="index.php">Back to Curriculums</a>
     </nav>
     <hr>
@@ -146,12 +151,16 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
                 </select>
 
                 <label><strong>Select Subjects:</strong></label>
-                <!-- Search Filter for Subjects -->
-                <input type="text" id="subjectSearch" class="subject-search" placeholder="Search subject code or title..." onkeyup="filterSubjects()">
+                <input type="text" id="subjectSearch" class="subject-search" placeholder="Search subject code or title..." onkeyup="debounceFilter()">
                 
-                <div class="subject-list-container">
-                    <?php foreach ($allSubjects as $sub): ?>
-                        <label class="subject-item">
+                <div class="subject-list-container" id="availableSubjects">
+                    <?php foreach ($allSubjects as $sub): 
+                        // Hide subjects that are already in the curriculum
+                        $isAssigned = in_array($sub['subject_id'], $assignedIds);
+                        $displayStyle = $isAssigned ? 'display: none;' : 'display: flex;';
+                    ?>
+                        <!-- Added data-assigned attribute for JS logic -->
+                        <label class="subject-item" id="subject-item-<?= $sub['subject_id'] ?>" data-assigned="<?= $isAssigned ? 'true' : 'false' ?>" style="<?= $displayStyle ?>">
                             <input type="checkbox" name="subject_ids[]" value="<?= $sub['subject_id'] ?>">
                             <?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?>
                         </label>
@@ -167,9 +176,7 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
             <?php if (empty($groupedSubjects)): ?>
                 <p>No subjects assigned to this curriculum yet.</p>
             <?php else: ?>
-                
                 <?php foreach ($yearLevels as $year): ?>
-                    <!-- Check if there are any subjects for this year to avoid empty headings -->
                     <?php 
                         $hasSubjects = false;
                         foreach ($semesters as $sem) {
@@ -183,7 +190,6 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
                     <h2><?= $year ?></h2>
                     <div class="semester-container">
                         
-                        <!-- Loop through Semester Columns -->
                         <?php foreach ($semesters as $sem): 
                             $groupKey = $year . ' - ' . $sem;
                             $subjectsList = $groupedSubjects[$groupKey] ?? [];
@@ -205,12 +211,12 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
                                     </thead>
                                     <tbody>
                                         <?php foreach ($subjectsList as $sub): ?>
-                                            <tr>
+                                            <tr id="row-<?= $sub['subject_id'] ?>">
                                                 <td><?= htmlspecialchars($sub['subject_code']) ?></td>
                                                 <td><?= htmlspecialchars($sub['subject_title']) ?></td>
                                                 <td><?= htmlspecialchars($sub['subject_units']) ?></td>
                                                 <td>
-                                                    <a href="curriculum.php?id=<?= $curriculumId ?>&action=remove&subject_id=<?= $sub['subject_id'] ?>" onclick="return confirm('Remove subject?');" style="color: red; text-decoration: none;">&times;</a>
+                                                    <button class="btn-remove" onclick="removeSubject(<?= $sub['subject_id'] ?>)">&times;</button>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>
@@ -221,26 +227,90 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
                         
                     </div>
                 <?php endforeach; ?>
-                
             <?php endif; ?>
         </div>
     </div>
 
     <script>
-        // Simple JS to filter the checkbox list
+        // --- DEBOUNCE FUNCTION ---
+        let debounceTimer;
+        function debounceFilter() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                filterSubjects();
+            }, 300);
+        }
+
+        // --- ACTUAL FILTER LOGIC ---
         function filterSubjects() {
             const input = document.getElementById('subjectSearch');
-            const filter = input.value.toUpperCase();
+            const filter = input.value.toUpperCase().trim();
             const items = document.querySelectorAll('.subject-item');
 
             items.forEach(item => {
+                // Skip items without checkboxes (just in case)
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                if (!checkbox) return;
+
+                // Check if this subject is already assigned using the data attribute
+                const isAssigned = item.getAttribute('data-assigned') === 'true';
+
+                if (isAssigned) {
+                    item.style.display = 'none'; // Assigned items remain hidden
+                    return;
+                }
+
                 const text = item.textContent || item.innerText;
-                if (text.toUpperCase().indexOf(filter) > -1) {
-                    item.style.display = "flex";
-                } else {
-                    item.style.display = "none";
+
+                // If the search bar is empty, show all unassigned items
+                if (filter === '') {
+                    item.style.display = 'flex';
+                } 
+                // Otherwise, filter based on the search query
+                else if (text.toUpperCase().indexOf(filter) > -1) {
+                    item.style.display = 'flex';
+                } 
+                else {
+                    item.style.display = 'none';
                 }
             });
+        }
+
+        // --- AJAX REMOVE LOGIC ---
+        function removeSubject(subjectId) {
+            if (!confirm('Remove this subject from the curriculum?')) return;
+
+            const curriculumId = <?= $curriculumId ?>;
+            
+            fetch(`curriculum.php?id=${curriculumId}&action=remove_ajax&subject_id=${subjectId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        // 1. Remove the row from the right-side table
+                        const row = document.getElementById(`row-${subjectId}`);
+                        if (row) row.remove();
+
+                        // 2. Add the subject back to the left-side list
+                        const subjectItem = document.getElementById(`subject-item-${subjectId}`);
+                        if (subjectItem) {
+                            // Mark as unassigned
+                            subjectItem.setAttribute('data-assigned', 'false');
+                            
+                            // Reset the search bar so the item is visible
+                            document.getElementById('subjectSearch').value = '';
+                            
+                            // Force the item to display and uncheck it
+                            subjectItem.style.display = 'flex';
+                            subjectItem.querySelector('input[type="checkbox"]').checked = false;
+                        }
+                    } else {
+                        alert('Failed to remove subject.');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred while removing the subject.');
+                });
         }
     </script>
 
