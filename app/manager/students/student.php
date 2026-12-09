@@ -150,35 +150,73 @@ if ($student['curriculum_id']) {
     <title>Student Profile & Grades</title>
     
     <style>
-        body { margin-bottom: 100px; }
+        /* Reset and Base Layout */
+        body { 
+            margin: 0; 
+            padding: 15px;
+            font-family: sans-serif;
+            font-size: 14px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        
+        h1 { margin: 0 0 10px 0; font-size: 20px; }
+        nav { margin-bottom: 10px; font-size: 13px; }
+        
+        /* Compact Profile Layout */
+        .profile-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: #f9f9f9;
+            padding: 8px 15px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .profile-info span { font-weight: bold; margin-right: 5px; }
+        .profile-info a { font-size: 12px; margin-left: auto; }
+
+        /* Grade Table Layout */
+        .table-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            margin-bottom: 10px;
+        }
         
         .eos-table { 
             width: 100%; 
             border-collapse: collapse; 
-            margin-bottom: 30px; 
-            font-size: 14px; 
+            font-size: 12px;
             table-layout: fixed;
         }
         .eos-table th, .eos-table td { 
-            border: 1px solid #ccc; 
-            padding: 8px; 
+            border-bottom: 1px solid #eee;
+            border-right: 1px solid #eee;
+            padding: 4px 8px; 
             text-align: center; 
         }
         .eos-table th {
             background-color: #8cc63f; 
             color: white; 
             font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 10;
         }
         
         .grade-input { 
-            width: 90%; 
-            padding: 8px; 
-            font-size: 16px; 
+            width: 60px; 
+            padding: 4px; 
+            font-size: 13px; 
             text-align: center; 
-            border: 2px solid #007bff; 
+            border: 1px solid #007bff; 
             border-radius: 4px;
             font-weight: bold;
-            box-sizing: border-box;
         }
         .grade-input:focus { outline: none; border-color: #0056b3; background-color: #eef7ff; }
 
@@ -187,16 +225,17 @@ if ($student['curriculum_id']) {
         .status-inc { color: blue; font-weight: bold; }
         .status-ungraded { color: #666; font-style: italic; }
 
+        /* FAB Button */
         .fab {
             position: fixed;
-            bottom: 30px;
-            right: 30px;
+            bottom: 20px;
+            right: 20px;
             background-color: #007bff;
             color: white;
             border: none;
             border-radius: 50px;
-            padding: 15px 30px;
-            font-size: 18px;
+            padding: 10px 20px;
+            font-size: 14px;
             font-weight: bold;
             cursor: pointer;
             box-shadow: 0 4px 10px rgba(0,0,0,0.3);
@@ -204,6 +243,7 @@ if ($student['curriculum_id']) {
         }
         .fab:hover { background-color: #0056b3; }
 
+        /* Modal Styling */
         .modal-overlay {
             display: none;
             position: fixed;
@@ -215,191 +255,191 @@ if ($student['curriculum_id']) {
         }
         .modal-content {
             background: white;
-            padding: 20px;
+            padding: 15px;
             border-radius: 8px;
             width: 90%;
-            max-width: 600px;
+            max-width: 500px;
             max-height: 80vh;
             overflow-y: auto;
             box-shadow: 0 5px 15px rgba(0,0,0,0.3);
         }
-        .modal-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-        .modal-table th, .modal-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .modal-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 12px; }
+        .modal-table th, .modal-table td { border: 1px solid #ddd; padding: 6px; text-align: left; }
         .modal-table th { background: #f4f4f4; }
         
         .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
-        .btn { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
         .btn-secondary { background: #ccc; color: #333; }
         .btn-primary { background: #28a745; color: white; }
 
-        .profile-table { width: 50%; min-width: 300px; border-collapse: collapse; margin-bottom: 20px; }
-        .profile-table th, .profile-table td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-        .profile-table th { background: #f9f9f9; width: 40%; }
+        /* Update Form Styling */
+        .update-form-container { max-width: 500px; }
+        .update-form-container p { margin: 8px 0; }
+        .update-form-container input[type="text"] { width: 100%; padding: 6px; box-sizing: border-box; }
+        .update-form-container select { width: 100%; padding: 6px; box-sizing: border-box; }
     </style>
 </head>
 <body>
-    <h1>Student Profile</h1>
+    <h1>
+        <?= htmlspecialchars($student['student_first_name'] . ' ' . (!empty($student['student_middle_name']) ? $student['student_middle_name'] . ' ' : '') . $student['student_last_name']) ?>
+    </h1>
+    
     <nav>
-        <a href="../../index.php">Dashboard</a> |
-        <a href="index.php">Students List</a> |
+        <a href="index.php">Students List</a>
     </nav>
-    <hr>
 
     <?php if ($action === 'update'): ?>
         <!-- UPDATE PROFILE FORM -->
-        <h2>Update Profile: <?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?></h2>
-        <form method="POST">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-            
-            <p><label>School ID</label><br><input type="text" name="student_school_id" value="<?= htmlspecialchars($student['student_school_id']) ?>" required></p>
-            <p><label>First Name</label><br><input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required></p>
-            <p><label>Middle Name (Optional)</label><br><input type="text" name="student_middle_name" value="<?= htmlspecialchars($student['student_middle_name'] ?? '') ?>"></p>
-            <p><label>Last Name</label><br><input type="text" name="student_last_name" value="<?= htmlspecialchars($student['student_last_name']) ?>" required></p>
-            <p>
-                <label>Course</label><br>
-                <select name="student_course" required>
-                    <option value="BSIT" <?= $student['student_course'] === 'BSIT' ? 'selected' : '' ?>>BSIT</option>
-                    <option value="BSA-AGRONOMY" <?= $student['student_course'] === 'BSA-AGRONOMY' ? 'selected' : '' ?>>BSA-AGRONOMY</option>
-                    <option value="BSEE" <?= $student['student_course'] === 'BSEE' ? 'selected' : '' ?>>BSEE</option>
-                    <option value="BSCE" <?= $student['student_course'] === 'BSCE' ? 'selected' : '' ?>>BSCE</option>
-                    <option value="BSME" <?= $student['student_course'] === 'BSME' ? 'selected' : '' ?>>BSME</option>
-                    <option value="BSED" <?= $student['student_course'] === 'BSED' ? 'selected' : '' ?>>BSED</option>
-                </select>
-            </p>
-            <p>
-                <label>Year Level</label><br>
-                <select name="student_year_level" required>
-                    <option value="1st Year" <?= $student['student_year_level'] === '1st Year' ? 'selected' : '' ?>>1st Year</option>
-                    <option value="2nd Year" <?= $student['student_year_level'] === '2nd Year' ? 'selected' : '' ?>>2nd Year</option>
-                    <option value="3rd Year" <?= $student['student_year_level'] === '3rd Year' ? 'selected' : '' ?>>3rd Year</option>
-                    <option value="4th Year" <?= $student['student_year_level'] === '4th Year' ? 'selected' : '' ?>>4th Year</option>
-                </select>
-            </p>
-            <p>
-                <label>Status</label><br>
-                <select name="student_status" required>
-                    <option value="regular" <?= $student['student_status'] === 'regular' ? 'selected' : '' ?>>Regular</option>
-                    <option value="irregular" <?= $student['student_status'] === 'irregular' ? 'selected' : '' ?>>Irregular</option>
-                </select>
-            </p>
-            <p>
-                <label>Admission Status</label><br>
-                <select name="student_admission_status" required>
-                    <option value="enrolled" <?= $student['student_admission_status'] === 'enrolled' ? 'selected' : '' ?>>Enrolled</option>
-                    <option value="not enrolled" <?= $student['student_admission_status'] === 'not enrolled' ? 'selected' : '' ?>>Not Enrolled</option>
-                </select>
-            </p>
-            <p>
-                <label>Assigned Curriculum</label><br>
-                <select name="curriculum_id">
-                    <option value="">-- No Curriculum Assigned --</option>
-                    <?php foreach ($allCurriculums as $curr): ?>
-                        <option value="<?= $curr['curriculum_id'] ?>" <?= $student['curriculum_id'] == $curr['curriculum_id'] ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($curr['curriculum_name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </p>
-            <button type="submit" name="update_profile">Update Profile</button>
-            <a href="student.php?id=<?= generateSecureId($student['student_id']) ?>">Cancel</a>
-        </form>
+        <div class="update-form-container">
+            <h3>Update Profile</h3>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                
+                <p><label>School ID</label><br><input type="text" name="student_school_id" value="<?= htmlspecialchars($student['student_school_id']) ?>" required></p>
+                <p><label>First Name</label><br><input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required></p>
+                <p><label>Middle Name (Optional)</label><br><input type="text" name="student_middle_name" value="<?= htmlspecialchars($student['student_middle_name'] ?? '') ?>"></p>
+                <p><label>Last Name</label><br><input type="text" name="student_last_name" value="<?= htmlspecialchars($student['student_last_name']) ?>" required></p>
+                <p>
+                    <label>Course</label><br>
+                    <select name="student_course" required>
+                        <option value="BSIT" <?= $student['student_course'] === 'BSIT' ? 'selected' : '' ?>>BSIT</option>
+                        <option value="BSA-AGRONOMY" <?= $student['student_course'] === 'BSA-AGRONOMY' ? 'selected' : '' ?>>BSA-AGRONOMY</option>
+                        <option value="BSEE" <?= $student['student_course'] === 'BSEE' ? 'selected' : '' ?>>BSEE</option>
+                        <option value="BSCE" <?= $student['student_course'] === 'BSCE' ? 'selected' : '' ?>>BSCE</option>
+                        <option value="BSME" <?= $student['student_course'] === 'BSME' ? 'selected' : '' ?>>BSME</option>
+                        <option value="BSED" <?= $student['student_course'] === 'BSED' ? 'selected' : '' ?>>BSED</option>
+                    </select>
+                </p>
+                <p>
+                    <label>Year Level</label><br>
+                    <select name="student_year_level" required>
+                        <option value="1st Year" <?= $student['student_year_level'] === '1st Year' ? 'selected' : '' ?>>1st Year</option>
+                        <option value="2nd Year" <?= $student['student_year_level'] === '2nd Year' ? 'selected' : '' ?>>2nd Year</option>
+                        <option value="3rd Year" <?= $student['student_year_level'] === '3rd Year' ? 'selected' : '' ?>>3rd Year</option>
+                        <option value="4th Year" <?= $student['student_year_level'] === '4th Year' ? 'selected' : '' ?>>4th Year</option>
+                    </select>
+                </p>
+                <p>
+                    <label>Status</label><br>
+                    <select name="student_status" required>
+                        <option value="regular" <?= $student['student_status'] === 'regular' ? 'selected' : '' ?>>Regular</option>
+                        <option value="irregular" <?= $student['student_status'] === 'irregular' ? 'selected' : '' ?>>Irregular</option>
+                    </select>
+                </p>
+                <p>
+                    <label>Admission Status</label><br>
+                    <select name="student_admission_status" required>
+                        <option value="enrolled" <?= $student['student_admission_status'] === 'enrolled' ? 'selected' : '' ?>>Enrolled</option>
+                        <option value="not enrolled" <?= $student['student_admission_status'] === 'not enrolled' ? 'selected' : '' ?>>Not Enrolled</option>
+                    </select>
+                </p>
+                <p>
+                    <label>Assigned Curriculum</label><br>
+                    <select name="curriculum_id">
+                        <option value="">-- No Curriculum Assigned --</option>
+                        <?php foreach ($allCurriculums as $curr): ?>
+                            <option value="<?= $curr['curriculum_id'] ?>" <?= $student['curriculum_id'] == $curr['curriculum_id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($curr['curriculum_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </p>
+                <button type="submit" name="update_profile" class="btn btn-primary">Update Profile</button>
+                <a href="student.php?id=<?= generateSecureId($student['student_id']) ?>" class="btn btn-secondary" style="text-decoration: none;">Cancel</a>
+            </form>
+        </div>
 
     <?php else: ?>
         <!-- VIEW PROFILE & GRADES -->
         
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 20px;">
-            <div>
-                <h2><?= htmlspecialchars($student['student_first_name'] . ' ' . (!empty($student['student_middle_name']) ? $student['student_middle_name'] . ' ' : '') . $student['student_last_name']) ?></h2>
-                <table class="profile-table">
-                    <tr><th>School ID</th><td><?= htmlspecialchars($student['student_school_id']) ?></td></tr>
-                    <tr><th>Course</th><td><?= htmlspecialchars($student['student_course']) ?></td></tr>
-                    <tr><th>Year Level</th><td><?= htmlspecialchars($student['student_year_level']) ?></td></tr>
-                    <tr><th>Status</th><td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td></tr>
-                    <tr><th>Admission</th><td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td></tr>
-                    <tr><th>Curriculum</th><td><?= htmlspecialchars($student['curriculum_name'] ?? 'None Assigned') ?></td></tr>
-                </table>
-                <p>
-                    <a href="student.php?action=update&id=<?= generateSecureId($student['student_id']) ?>">Edit Student Details</a>
-                </p>
-            </div>
+        <!-- Compact Profile Header -->
+        <div class="profile-info">
+            <div><span>ID:</span><?= htmlspecialchars($student['student_school_id']) ?></div>
+            <div><span>Course:</span><?= htmlspecialchars($student['student_course']) ?></div>
+            <div><span>Year:</span><?= htmlspecialchars($student['student_year_level']) ?></div>
+            <div><span>Status:</span><?= htmlspecialchars(ucfirst($student['student_status'])) ?></div>
+            <div><span>Curriculum:</span><?= htmlspecialchars($student['curriculum_name'] ?? 'None') ?></div>
+            <a href="student.php?action=update&id=<?= generateSecureId($student['student_id']) ?>">Edit Profile</a>
         </div>
 
-        <hr>
-
         <?php if ($student['curriculum_id']): ?>
-            <h3>Grade Sheet (<?= htmlspecialchars($student['curriculum_name']) ?>)</h3>
-            <p style="color: #666; font-size: 0.9em;">
-                <em>Tip: Type a grade and use the Arrow Keys or Enter/Tab to navigate. Press <strong>Ctrl+S</strong> to save.</em>
-            </p>
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 5px;">
+                <h3 style="margin: 0; font-size: 16px;">Grade Sheet</h3>
+                <em style="font-size: 11px; color: #666;">Use Arrow Keys to navigate. Press Ctrl+S to save.</em>
+            </div>
 
-            <form method="POST" id="gradeForm">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-                
-                <table class="eos-table" id="gradesTable">
-                    <thead>
-                        <tr>
-                            <th style="width: 15%;">Code</th>
-                            <th style="width: 35%;">Descriptive Title</th>
-                            <th style="width: 10%;">Year/Sem</th>
-                            <th style="width: 10%;">Units</th>
-                            <th style="width: 15%;">Grade</th>
-                            <th style="width: 15%;">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($subjects as $sub): 
-                            $currentGrade = $existingGrades[$sub['subject_id']] ?? '';
-                            
-                            $statusDisplay = 'Ungraded';
-                            $statusClass = 'status-ungraded';
-                            
-                            if ($currentGrade !== '') {
-                                if (strtoupper($currentGrade) === 'INC') {
-                                    $statusDisplay = 'Incomplete';
-                                    $statusClass = 'status-inc';
-                                } elseif ((float)$currentGrade <= 3.00) {
-                                    $statusDisplay = 'Passed';
-                                    $statusClass = 'status-passed';
-                                } else {
-                                    $statusDisplay = 'Failed';
-                                    $statusClass = 'status-failed';
-                                }
-                            }
-                        ?>
-                            <tr class="subject-row">
-                                <td class="sub-code"><?= htmlspecialchars($sub['subject_code']) ?></td>
-                                <td class="sub-title" style="text-align: left;"><?= htmlspecialchars($sub['subject_title']) ?></td>
-                                <td><?= htmlspecialchars($sub['year_level'] . ' / ' . $sub['semester']) ?></td>
-                                <td><?= htmlspecialchars($sub['subject_units']) ?></td>
-                                <td>
-                                    <input type="text" 
-                                           class="grade-input" 
-                                           name="grades[<?= $sub['subject_id'] ?>]" 
-                                           value="<?= htmlspecialchars($currentGrade) ?>" 
-                                           placeholder="1.0 - 5.0"
-                                           data-subject-id="<?= $sub['subject_id'] ?>"
-                                           data-code="<?= htmlspecialchars($sub['subject_code']) ?>"
-                                           data-title="<?= htmlspecialchars($sub['subject_title']) ?>">
-                                </td>
-                                <td class="status-cell <?= $statusClass ?>" id="status-<?= $sub['subject_id'] ?>">
-                                    <?= $statusDisplay ?>
-                                </td>
+            <!-- Scrollable Table Container -->
+            <div class="table-container">
+                <form method="POST" id="gradeForm">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                    
+                    <table class="eos-table" id="gradesTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 12%;">Code</th>
+                                <th style="width: 43%;">Descriptive Title</th>
+                                <th style="width: 15%;">Year/Sem</th>
+                                <th style="width: 8%;">Units</th>
+                                <th style="width: 10%;">Grade</th>
+                                <th style="width: 12%;">Status</th>
                             </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </form>
-            <button class="fab" onclick="openModal()">Save All Grades</button>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($subjects as $sub): 
+                                $currentGrade = $existingGrades[$sub['subject_id']] ?? '';
+                                
+                                $statusDisplay = 'Ungraded';
+                                $statusClass = 'status-ungraded';
+                                
+                                if ($currentGrade !== '') {
+                                    if (strtoupper($currentGrade) === 'INC') {
+                                        $statusDisplay = 'Incomplete';
+                                        $statusClass = 'status-inc';
+                                    } elseif ((float)$currentGrade <= 3.00) {
+                                        $statusDisplay = 'Passed';
+                                        $statusClass = 'status-passed';
+                                    } else {
+                                        $statusDisplay = 'Failed';
+                                        $statusClass = 'status-failed';
+                                    }
+                                }
+                            ?>
+                                <tr class="subject-row">
+                                    <td class="sub-code"><?= htmlspecialchars($sub['subject_code']) ?></td>
+                                    <td class="sub-title" style="text-align: left;"><?= htmlspecialchars($sub['subject_title']) ?></td>
+                                    <td><?= htmlspecialchars($sub['year_level'] . ' / ' . $sub['semester']) ?></td>
+                                    <td><?= htmlspecialchars($sub['subject_units']) ?></td>
+                                    <td>
+                                        <input type="text" 
+                                               class="grade-input" 
+                                               name="grades[<?= $sub['subject_id'] ?>]" 
+                                               value="<?= htmlspecialchars($currentGrade) ?>" 
+                                               placeholder="1.0-5.0"
+                                               data-subject-id="<?= $sub['subject_id'] ?>"
+                                               data-code="<?= htmlspecialchars($sub['subject_code']) ?>"
+                                               data-title="<?= htmlspecialchars($sub['subject_title']) ?>">
+                                    </td>
+                                    <td class="status-cell <?= $statusClass ?>" id="status-<?= $sub['subject_id'] ?>">
+                                        <?= $statusDisplay ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </form>
+            </div>
+            
+            <button class="fab" onclick="openModal()">Save All</button>
         <?php else: ?>
             <p style="color: red;">No curriculum assigned. Please edit student details to assign a curriculum before managing grades.</p>
         <?php endif; ?>
     <?php endif; ?>
 
-    <!-- Confirmation Modal -->
+    <!-- Confirmation Modal (unchanged logic) -->
     <div class="modal-overlay" id="confirmModal">
         <div class="modal-content">
             <h3>Confirm Grade Submissions</h3>
-            <p>Please review the graded subjects below before saving:</p>
+            <p>Review the graded subjects below before saving:</p>
             
             <table class="modal-table" id="reviewTable">
                 <thead>
@@ -525,7 +565,6 @@ if ($student['curriculum_id']) {
         }
 
         function submitGrades() {
-            // Inject a hidden input to signal the backend to process grades
             const form = document.getElementById('gradeForm');
             const hidden = document.createElement('input');
             hidden.type = 'hidden';
