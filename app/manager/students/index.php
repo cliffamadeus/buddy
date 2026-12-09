@@ -1,5 +1,5 @@
 <?php
-require '../../../config/config.php'; // Adjust path if your folder is directly manager/students.php
+require '../../../config/config.php'; 
 requireRole('manager');
 requireCsrfToken();
 
@@ -43,7 +43,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-student', 'success');
         $_SESSION['alert'] = 'Student and user created successfully.';
         
-        // Redirect using the Secure ID
         header("Location: student.php?id=" . generateSecureId($studentId));
         exit;
     }
@@ -54,24 +53,11 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <title>Students</title>
-    <style>
-        .search-container {
-            margin-bottom: 15px;
-        }
-        .search-container input {
-            width: 100%;
-            max-width: 400px;
-            padding: 10px;
-            font-size: 16px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-        }
-    </style>
 </head>
 <body>
     <h1>Students</h1>
     <nav>
-        <a href="../index.php">Dashboard</a> | <a href="../books.php">Books</a> | <a href="../borrow.php">Borrow</a>
+        <a href="../index.php">Manager Dashboard</a>
     </nav>
     <hr>
 
@@ -117,13 +103,9 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php else: ?>
         <p>
             <a href="index.php?action=create">Add Student</a> | 
-            <a href="../import-students.php">Import Students via CSV</a>
+            <a href="../import-students.php">Import Students via CSV</a> |
+            <a href="grades.php" style="font-weight: bold; color: green;">Manage Grades</a>
         </p>
-
-        <!-- Search Bar -->
-        <div class="search-container">
-            <input type="text" id="studentSearch" placeholder="Search by ID, Name, Course, or Year..." onkeyup="filterStudents()">
-        </div>
 
         <table border="1" cellpadding="8" id="studentsTable">
             <thead>
@@ -145,7 +127,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>
                         <td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td>
                         <td>
-                            <!-- Secure URL Applied Here -->
                             <a href="student.php?id=<?= generateSecureId($student['student_id']) ?>">View / Edit</a>
                         </td>
                     </tr>
@@ -154,23 +135,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         </table>
     <?php endif; ?>
     
-    <script>
-        function filterStudents() {
-            const input = document.getElementById('studentSearch');
-            const filter = input.value.toUpperCase();
-            const rows = document.querySelectorAll('.student-row');
-
-            rows.forEach(row => {
-                const text = row.textContent || row.innerText;
-                if (text.toUpperCase().indexOf(filter) > -1) {
-                    row.style.display = ''; 
-                } else {
-                    row.style.display = 'none'; 
-                }
-            });
-        }
-    </script>
-
     <?php if (isset($_SESSION['alert'])): ?>
         <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
         <?php unset($_SESSION['alert']); ?>
