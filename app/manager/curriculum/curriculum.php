@@ -23,24 +23,38 @@ if (!$curriculum) {
 $stmt = $pdo->query("SELECT * FROM subjects ORDER BY subject_code ASC");
 $allSubjects = $stmt->fetchAll();
 
-// ADD Subject to Curriculum
-if ($action === 'add' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $subjectId = (int) ($_POST['subject_id'] ?? 0);
-    $yearLevel = $_POST['year_level'] ?? '1st Year';
-    $semester  = $_POST['semester'] ?? '1st Semester';
+// ADD Multiple Subjects to Curriculum
+if ($action === 'add_bulk' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $subjectIds = $_POST['subject_ids'] ?? [];
+    $yearLevel  = $_POST['year_level'] ?? '1st Year';
+    $semester   = $_POST['semester'] ?? '1st Semester';
 
-    if ($subjectId > 0) {
+    if (!empty($subjectIds)) {
+        $pdo->beginTransaction();
         try {
             $stmt = $pdo->prepare("INSERT INTO curriculum_subjects (curriculum_id, subject_id, year_level, semester) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$curriculumId, $subjectId, $yearLevel, $semester]);
+            $successCount = 0;
             
-            logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, "add-subject-to-curriculum-ID-{$curriculumId}", 'success');
-            $_SESSION['alert'] = 'Subject added to curriculum.';
+            foreach ($subjectIds as $subjectId) {
+                try {
+                    $stmt->execute([$curriculumId, (int)$subjectId, $yearLevel, $semester]);
+                    $successCount++;
+                } catch (PDOException $e) {
+                    if ($e->errorInfo[1] !== 1062) throw $e; // Ignore duplicates
+                }
+            }
+            
+            $pdo->commit();
+            logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, "add-bulk-subjects-to-curriculum-ID-{$curriculumId}", 'success');
+            $_SESSION['alert'] = "$successCount subject(s) added to curriculum.";
         } catch (PDOException $e) {
-            $_SESSION['alert'] = 'Subject is already in this curriculum.';
+            $pdo->rollBack();
+            $_SESSION['alert'] = 'Error adding subjects: ' . $e->getMessage();
         }
         header("Location: curriculum.php?id=$curriculumId");
         exit;
+    } else {
+        $_SESSION['alert'] = 'Please select at least one subject.';
     }
 }
 
@@ -65,7 +79,7 @@ $stmt = $pdo->prepare("
 $stmt->execute([$curriculumId]);
 $assignedSubjects = $stmt->fetchAll();
 
-// Group assigned subjects by Year and Semester for the EOS view
+// Group assigned subjects by Year and Semester
 $groupedSubjects = [];
 foreach ($assignedSubjects as $row) {
     $key = $row['year_level'] . ' - ' . $row['semester'];
@@ -82,107 +96,153 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
     <meta charset="UTF-8">
     <title><?= htmlspecialchars($curriculum['curriculum_name']) ?> - Curriculum</title>
     <style>
-        .eos-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-        .eos-table th, .eos-table td { border: 1px solid #000; padding: 8px; text-align: left; }
-        .eos-header { background-color: #8cc63f; text-align: center; font-weight: bold; font-size: 1.2em; }
-        .sub-header { text-align: center; }
+        .layout-wrapper { display: flex; gap: 20px; align-items: flex-start; }
+        .left-panel { flex: 0 0 350px; background: #f9f9f9; padding: 15px; border: 1px solid #ccc; position: sticky; top: 20px; }
+        .right-panel { flex: 1; overflow-x: auto; }
+        
+        .eos-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .eos-table th, .eos-table td { border: 1px solid #000; padding: 8px; text-align: left; font-size: 0.9em; }
+        .eos-header { background-color: #8cc63f; text-align: center; font-weight: bold; }
+        
+        /* Multi-select styling */
+        .subject-search { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+        .subject-list-container { max-height: 400px; overflow-y: auto; border: 1px solid #ccc; background: #fff; margin-bottom: 15px; }
+        .subject-item { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 0.9em; }
+        .subject-item:hover { background: #f0f0f0; }
+        .subject-item input { margin-right: 10px; cursor: pointer; }
+        
+        .semester-container { display: flex; gap: 15px; margin-bottom: 20px; }
+        .semester-col { flex: 1; min-width: 250px; }
     </style>
 </head>
 <body>
     <h1>Curriculum: <?= htmlspecialchars($curriculum['curriculum_name']) ?></h1>
     <nav>
-        <a href="../index.php">Dashboard</a> |
+        <a href="../../index.php">Dashboard</a> |
         <a href="index.php">Back to Curriculums</a>
     </nav>
     <hr>
 
-    <!-- Form to Add Subject -->
-    <h3>Add Subject to Curriculum</h3>
-    <form method="POST" action="curriculum.php?id=<?= $curriculumId ?>&action=add">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+    <div class="layout-wrapper">
         
-        <label>Subject:</label>
-        <select name="subject_id" required>
-            <option value="">-- Select Subject --</option>
-            <?php foreach ($allSubjects as $sub): ?>
-                <option value="<?= $sub['subject_id'] ?>"><?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <label>Year Level:</label>
-        <select name="year_level" required>
-            <?php foreach ($yearLevels as $year): ?>
-                <option value="<?= $year ?>"><?= $year ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <label>Semester:</label>
-        <select name="semester" required>
-            <?php foreach ($semesters as $sem): ?>
-                <option value="<?= $sem ?>"><?= $sem ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <button type="submit">Add</button>
-    </form>
-
-    <hr>
-
-    <!-- EOS View -->
-    <?php if (empty($groupedSubjects)): ?>
-        <p>No subjects assigned to this curriculum yet.</p>
-    <?php else: ?>
-        <?php foreach ($groupedSubjects as $groupName => $subjectsList): ?>
-            
-            <table class="eos-table">
-                <thead>
-                    <tr>
-                        <th colspan="6" class="eos-header"><?= htmlspecialchars($groupName) ?></th>
-                    </tr>
-                    <tr class="sub-header">
-                        <th rowspan="2">Code</th>
-                        <th rowspan="2">Descriptive Title</th>
-                        <th colspan="2">Hours</th>
-                        <th rowspan="2">Units</th>
-                        <th rowspan="2">Pre-Req</th>
-                        <th rowspan="2">Action</th>
-                    </tr>
-                    <tr class="sub-header">
-                        <th>Lec</th>
-                        <th>Lab</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($subjectsList as $sub): ?>
-                        <tr>
-                            <td><?= htmlspecialchars($sub['subject_code']) ?></td>
-                            <td><?= htmlspecialchars($sub['subject_title']) ?></td>
-                            <td><?= htmlspecialchars($sub['subject_lec_hours']) ?></td>
-                            <td><?= htmlspecialchars($sub['subject_lab_hours']) ?></td>
-                            <td><?= htmlspecialchars($sub['subject_units']) ?></td>
-                            <td>
-                                <?php
-                                $stmtReq = $pdo->prepare("
-                                    SELECT s.subject_code 
-                                    FROM subject_prerequisites sp
-                                    JOIN subjects s ON sp.prerequisite_subject_id = s.subject_id
-                                    WHERE sp.subject_id = ?
-                                ");
-                                $stmtReq->execute([$sub['subject_id']]);
-                                $reqs = $stmtReq->fetchAll(PDO::FETCH_COLUMN);
-                                echo htmlspecialchars(implode(', ', $reqs) ?: 'None');
-                                ?>
-                            </td>
-                            <td>
-                                <a href="curriculum.php?id=<?= $curriculumId ?>&action=remove&subject_id=<?= $sub['subject_id'] ?>" onclick="return confirm('Remove subject from curriculum?');">Remove</a>
-                            </td>
-                        </tr>
+        <!-- LEFT PANEL: Selection Form -->
+        <div class="left-panel">
+            <h3>Add Subjects</h3>
+            <form method="POST" action="curriculum.php?id=<?= $curriculumId ?>&action=add_bulk">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                
+                <label><strong>Year Level:</strong></label><br>
+                <select name="year_level" required style="width: 100%; margin-bottom: 10px; padding: 5px;">
+                    <?php foreach ($yearLevels as $year): ?>
+                        <option value="<?= $year ?>"><?= $year ?></option>
                     <?php endforeach; ?>
-                </tbody>
-            </table>
+                </select>
 
-        <?php endforeach; ?>
-    <?php endif; ?>
+                <label><strong>Semester:</strong></label><br>
+                <select name="semester" required style="width: 100%; margin-bottom: 15px; padding: 5px;">
+                    <?php foreach ($semesters as $sem): ?>
+                        <option value="<?= $sem ?>"><?= $sem ?></option>
+                    <?php endforeach; ?>
+                </select>
+
+                <label><strong>Select Subjects:</strong></label>
+                <!-- Search Filter for Subjects -->
+                <input type="text" id="subjectSearch" class="subject-search" placeholder="Search subject code or title..." onkeyup="filterSubjects()">
+                
+                <div class="subject-list-container">
+                    <?php foreach ($allSubjects as $sub): ?>
+                        <label class="subject-item">
+                            <input type="checkbox" name="subject_ids[]" value="<?= $sub['subject_id'] ?>">
+                            <?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+
+                <button type="submit" style="width: 100%; padding: 10px;">Add Selected Subjects</button>
+            </form>
+        </div>
+
+        <!-- RIGHT PANEL: EOS Output -->
+        <div class="right-panel">
+            <?php if (empty($groupedSubjects)): ?>
+                <p>No subjects assigned to this curriculum yet.</p>
+            <?php else: ?>
+                
+                <?php foreach ($yearLevels as $year): ?>
+                    <!-- Check if there are any subjects for this year to avoid empty headings -->
+                    <?php 
+                        $hasSubjects = false;
+                        foreach ($semesters as $sem) {
+                            if (!empty($groupedSubjects[$year . ' - ' . $sem])) {
+                                $hasSubjects = true; break;
+                            }
+                        }
+                        if (!$hasSubjects) continue;
+                    ?>
+
+                    <h2><?= $year ?></h2>
+                    <div class="semester-container">
+                        
+                        <!-- Loop through Semester Columns -->
+                        <?php foreach ($semesters as $sem): 
+                            $groupKey = $year . ' - ' . $sem;
+                            $subjectsList = $groupedSubjects[$groupKey] ?? [];
+                            
+                            if (empty($subjectsList)) continue; 
+                        ?>
+                            <div class="semester-col">
+                                <table class="eos-table">
+                                    <thead>
+                                        <tr>
+                                            <th colspan="4" class="eos-header"><?= $sem ?></th>
+                                        </tr>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Title</th>
+                                            <th>Units</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($subjectsList as $sub): ?>
+                                            <tr>
+                                                <td><?= htmlspecialchars($sub['subject_code']) ?></td>
+                                                <td><?= htmlspecialchars($sub['subject_title']) ?></td>
+                                                <td><?= htmlspecialchars($sub['subject_units']) ?></td>
+                                                <td>
+                                                    <a href="curriculum.php?id=<?= $curriculumId ?>&action=remove&subject_id=<?= $sub['subject_id'] ?>" onclick="return confirm('Remove subject?');" style="color: red; text-decoration: none;">&times;</a>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endforeach; ?>
+                        
+                    </div>
+                <?php endforeach; ?>
+                
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <script>
+        // Simple JS to filter the checkbox list
+        function filterSubjects() {
+            const input = document.getElementById('subjectSearch');
+            const filter = input.value.toUpperCase();
+            const items = document.querySelectorAll('.subject-item');
+
+            items.forEach(item => {
+                const text = item.textContent || item.innerText;
+                if (text.toUpperCase().indexOf(filter) > -1) {
+                    item.style.display = "flex";
+                } else {
+                    item.style.display = "none";
+                }
+            });
+        }
+    </script>
 
     <?php if (isset($_SESSION['alert'])): ?>
         <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
