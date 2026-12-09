@@ -93,16 +93,20 @@ $jsData = [
     'subjectRules' => $subjectRules,
     'semesterTotals' => $semesterTotals
 ];
+
+$totalSubjectCount = count($subjects ?? []);
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Course Plan Simulator</title>
     <style>
         :root {
             --primary: #2196F3;
+            --primary-dark: #1976D2;
             --bg: #f5f7fa;
             --surface: #ffffff;
             --text: #212121;
@@ -116,47 +120,141 @@ $jsData = [
         }
 
         * { box-sizing: border-box; }
-        body { font-family: 'Roboto', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
 
-        .layout { display: flex; gap: 20px; max-width: 1400px; margin: 0 auto; align-items: flex-start; }
-        .column { flex: 1; background: var(--surface); border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 20px; }
-        
-        .page-header { max-width: 1400px; margin: 0 auto 20px auto; display: flex; justify-content: space-between; align-items: center; }
-        .controls { display: flex; gap: 10px; margin-bottom: 20px; }
+        /* ONE-SCREEN LAYOUT: the page never scrolls; each column scrolls inside itself */
+        html, body { height: 100%; }
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 16px 20px;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .page-header {
+            flex-shrink: 0;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto 12px auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .controls { display: flex; gap: 10px; margin: 0; }
         select { padding: 8px 12px; font-size: 14px; border: 1px solid var(--border); border-radius: 4px; }
 
-        .stats-bar { display: flex; gap: 20px; background: #e3f2fd; padding: 15px; border-radius: 4px; margin-bottom: 20px; }
+        .layout {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            gap: 16px;
+        }
+
+        .column {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 16px;
+        }
+
+        .column-head { flex-shrink: 0; }
+        .column-head h3 { margin: 0 0 6px 0; }
+        .column-body { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+
+        /* Toolbar (left column) */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 10px 0 12px 0;
+            flex-wrap: wrap;
+        }
+        .toolbar .hint { font-size: 12px; color: var(--text-muted); flex: 1; min-width: 140px; }
+        .btn {
+            padding: 7px 12px;
+            border: 1px solid var(--primary);
+            background: var(--surface);
+            color: var(--primary);
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .btn:hover { background: var(--eligible-bg); }
+        .btn-solid { background: var(--primary); color: #fff; }
+        .btn-solid:hover { background: var(--primary-dark); }
+
+        .stats-bar { display: flex; gap: 20px; background: #e3f2fd; padding: 10px 14px; border-radius: 4px; margin: 6px 0 12px 0; flex-wrap: wrap; }
         .stat { font-size: 14px; font-weight: 500; }
         .stat span { font-weight: bold; font-size: 16px; }
 
-        .semester-block { margin-bottom: 20px; }
-        .semester-title { font-size: 15px; font-weight: bold; background: #eeeeee; padding: 8px 12px; border-radius: 4px 4px 0 0; border: 1px solid var(--border); border-bottom: none; }
+        .semester-block { margin-bottom: 14px; }
+        .semester-title {
+            font-size: 14px;
+            font-weight: bold;
+            background: #eeeeee;
+            padding: 6px 12px;
+            border-radius: 4px 4px 0 0;
+            border: 1px solid var(--border);
+            border-bottom: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .semester-tools { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 500; }
+        .group-count { color: var(--text-muted); }
+        .group-toggle-label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--primary-dark); user-select: none; }
+        .group-toggle, .passed-checkbox { width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary); }
+
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th, td { padding: 10px; text-align: left; border: 1px solid var(--border); }
+        th, td { padding: 7px 10px; text-align: left; border: 1px solid var(--border); }
         th { background: #f9f9f9; font-weight: 500; }
         
         tr.passed { background-color: var(--passed-bg); color: var(--passed-text); }
         tr.passed td { text-decoration: line-through; opacity: 0.7; }
         
-        .eligible-section { margin-bottom: 25px; }
+        .eligible-section { margin-bottom: 18px; }
         .eligible-title { font-size: 15px; font-weight: bold; color: var(--primary); margin-bottom: 10px; border-bottom: 2px solid var(--primary); padding-bottom: 5px; }
         
-        .subject-card { background: var(--eligible-bg); padding: 12px; border-radius: 4px; margin-bottom: 10px; border-left: 4px solid var(--primary); }
+        .subject-card { background: var(--eligible-bg); padding: 10px 12px; border-radius: 4px; margin-bottom: 8px; border-left: 4px solid var(--primary); }
         .subject-card.retake { background: #fff3cd; border-left-color: #ffc107; }
         
         .subject-header { display: flex; justify-content: space-between; font-weight: bold; font-size: 14px; margin-bottom: 4px; }
-        .subject-desc { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        .subject-desc { font-size: 12px; color: var(--text-muted); }
         
         .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
         .badge-core { background: #ffecb3; color: #ff8f00; }
         .badge-major { background: #bbdefb; color: #1565c0; }
         .badge-gen { background: #e0e0e0; color: #616161; }
 
-        .ineligible-list { margin-top: 20px; font-size: 12px; }
+        .ineligible-list { margin-top: 16px; font-size: 12px; }
         .ineligible-item { padding: 8px; border-bottom: 1px solid #eee; color: #666; display: flex; justify-content: space-between; }
         .reason { color: var(--error); font-style: italic; }
         
         .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-style: italic; }
+
+        /* Phones / narrow screens: stack the columns, still one screen */
+        @media (max-width: 900px) {
+            body { padding: 10px; }
+            .layout { flex-direction: column; gap: 10px; }
+            .column { padding: 12px; }
+            .page-header { flex-wrap: wrap; gap: 8px; }
+        }
     </style>
 </head>
 <body>
@@ -180,78 +278,144 @@ $jsData = [
     <div class="layout">
         <!-- LEFT COLUMN: Curriculum Checklist -->
         <div class="column">
-            <h3 style="margin-top: 0;">Curriculum Checklist</h3>
-            <p style="font-size: 13px; color: #666; margin-bottom: 20px;">Check the boxes to simulate passed subjects. The right column will update instantly.</p>
-
-            <?php foreach ($curriculumSubjects as $groupName => $subs): ?>
-                <div class="semester-block">
-                    <div class="semester-title"><?= htmlspecialchars($groupName) ?></div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width: 40px; text-align: center;">Pass</th>
-                                <th>Code</th>
-                                <th>Title</th>
-                                <th>Units</th>
-                                <th>Type</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($subs as $sub): 
-                                $typeLabel = ucfirst($sub['subject_type']);
-                                $typeClass = 'badge-' . $sub['subject_type'];
-                            ?>
-                                <tr id="row-<?= $sub['subject_id'] ?>">
-                                    <td style="text-align: center;">
-                                        <input type="checkbox" class="passed-checkbox" 
-                                               data-id="<?= $sub['subject_id'] ?>" 
-                                               data-year="<?= $sub['year_level'] ?>">
-                                    </td>
-                                    <td><strong><?= htmlspecialchars($sub['subject_code']) ?></strong></td>
-                                    <td><?= htmlspecialchars($sub['subject_title']) ?></td>
-                                    <td><?= htmlspecialchars($sub['subject_units']) ?></td>
-                                    <td><span class="badge <?= $typeClass ?>"><?= $typeLabel ?></span></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+            <div class="column-head">
+                <h3>Curriculum Checklist</h3>
+                <div class="toolbar">
+                    <span class="hint">Tick subjects as passed, or use <strong>All</strong> on a semester. The right side updates instantly.</span>
+                    <button type="button" class="btn btn-solid" id="mark-all">Mark all</button>
+                    <button type="button" class="btn" id="clear-all">Clear all</button>
                 </div>
-            <?php endforeach; ?>
+            </div>
+
+            <div class="column-body">
+                <?php foreach ($curriculumSubjects as $groupName => $subs): ?>
+                    <div class="semester-block">
+                        <div class="semester-title">
+                            <span><?= htmlspecialchars($groupName) ?></span>
+                            <span class="semester-tools">
+                                <span class="group-count">0/<?= count($subs) ?></span>
+                                <label class="group-toggle-label" title="Mark or clear every subject in this semester">
+                                    <input type="checkbox" class="group-toggle">
+                                    All
+                                </label>
+                            </span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px; text-align: center;">Pass</th>
+                                    <th>Code</th>
+                                    <th>Title</th>
+                                    <th>Units</th>
+                                    <th>Type</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($subs as $sub): 
+                                    $typeLabel = ucfirst($sub['subject_type']);
+                                    $typeClass = 'badge-' . $sub['subject_type'];
+                                ?>
+                                    <tr id="row-<?= $sub['subject_id'] ?>">
+                                        <td style="text-align: center;">
+                                            <input type="checkbox" class="passed-checkbox" 
+                                                   data-id="<?= $sub['subject_id'] ?>" 
+                                                   data-year="<?= $sub['year_level'] ?>">
+                                        </td>
+                                        <td><strong><?= htmlspecialchars($sub['subject_code']) ?></strong></td>
+                                        <td><?= htmlspecialchars($sub['subject_title']) ?></td>
+                                        <td><?= htmlspecialchars($sub['subject_units']) ?></td>
+                                        <td><span class="badge <?= $typeClass ?>"><?= $typeLabel ?></span></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         </div>
 
         <!-- RIGHT COLUMN: Dynamic Engine Output -->
-        <div class="column" style="position: sticky; top: 20px;">
-            <h3 style="margin-top: 0;">Eligible Subjects</h3>
-            
-            <div class="stats-bar">
-                <div class="stat">Passed: <span id="stat-passed">0</span></div>
-                <div class="stat">Eligible: <span id="stat-eligible">0</span></div>
-                <div class="stat">Ineligible: <span id="stat-ineligible">0</span></div>
+        <div class="column">
+            <div class="column-head">
+                <h3>Eligible Subjects</h3>
+                <div class="stats-bar">
+                    <div class="stat">Passed: <span id="stat-passed">0</span> / <?= $totalSubjectCount ?></div>
+                    <div class="stat">Eligible: <span id="stat-eligible">0</span></div>
+                    <div class="stat">Ineligible: <span id="stat-ineligible">0</span></div>
+                </div>
             </div>
 
-            <div id="eligible-container"></div>
-            <div class="ineligible-list" id="ineligible-container"></div>
+            <div class="column-body">
+                <div id="eligible-container"></div>
+                <div class="ineligible-list" id="ineligible-container"></div>
+            </div>
         </div>
     </div>
 
     <script>
         const dbData = <?= json_encode($jsData) ?>;
 
+        // Visual state of one subject row
+        function setRowState(cb) {
+            const row = cb.closest('tr');
+            if (cb.checked) {
+                row.classList.add('passed');
+            } else {
+                row.classList.remove('passed');
+            }
+        }
+
+        // Keeps a semester's "All" checkbox + counter in sync with its subjects
+        function syncGroup(block) {
+            const boxes = block.querySelectorAll('.passed-checkbox');
+            const toggle = block.querySelector('.group-toggle');
+            const count = block.querySelector('.group-count');
+            let checked = 0;
+            boxes.forEach(b => { if (b.checked) checked++; });
+
+            toggle.checked = boxes.length > 0 && checked === boxes.length;
+            toggle.indeterminate = checked > 0 && checked < boxes.length;
+            count.textContent = `${checked}/${boxes.length}`;
+        }
+
+        function setAll(value) {
+            document.querySelectorAll('.passed-checkbox').forEach(cb => {
+                cb.checked = value;
+                setRowState(cb);
+            });
+            document.querySelectorAll('.semester-block').forEach(syncGroup);
+            evaluateCoursePlan();
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
-            const checkboxes = document.querySelectorAll('.passed-checkbox');
-            
-            checkboxes.forEach(cb => {
-                cb.addEventListener('change', (e) => {
-                    const row = e.target.closest('tr');
-                    if (e.target.checked) {
-                        row.classList.add('passed');
-                    } else {
-                        row.classList.remove('passed');
-                    }
+            // Individual subject
+            document.querySelectorAll('.passed-checkbox').forEach(cb => {
+                cb.addEventListener('change', () => {
+                    setRowState(cb);
+                    syncGroup(cb.closest('.semester-block'));
+                    evaluateCoursePlan();
+                });
+                setRowState(cb); // covers browser-restored checked state
+            });
+
+            // Whole semester
+            document.querySelectorAll('.group-toggle').forEach(toggle => {
+                toggle.addEventListener('change', () => {
+                    const block = toggle.closest('.semester-block');
+                    block.querySelectorAll('.passed-checkbox').forEach(cb => {
+                        cb.checked = toggle.checked;
+                        setRowState(cb);
+                    });
+                    syncGroup(block);
                     evaluateCoursePlan();
                 });
             });
 
+            // Everything
+            document.getElementById('mark-all').addEventListener('click', () => setAll(true));
+            document.getElementById('clear-all').addEventListener('click', () => setAll(false));
+
+            document.querySelectorAll('.semester-block').forEach(syncGroup);
             evaluateCoursePlan();
         });
 

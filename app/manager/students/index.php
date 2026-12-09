@@ -105,7 +105,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             <a href="index.php?action=create">Add Student</a> | 
             <a href="../import-students.php">Import Students via CSV</a> |
             <a href="grades.php" style="font-weight: bold; color: green;">Manage Grades</a>
-            <a href="course-plan.php" style="font-weight: bold; color: blue;">Test - Course Plan</a>
         </p>
 
         <table border="1" cellpadding="8" id="studentsTable">

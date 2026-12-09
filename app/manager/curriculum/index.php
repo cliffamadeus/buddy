@@ -49,6 +49,7 @@ if ($action === 'delete' && $curriculumId > 0) {
     <h1>Curriculums</h1>
     <nav>
         <a href="../index.php">Manager Dashboard</a> |
+        <a href="course-plan.php" style="font-weight: bold; color: blue;">Course Plan</a>
     </nav>
     <hr>
 
