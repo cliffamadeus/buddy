@@ -137,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
 <head><meta charset="UTF-8"><title>Import Faculties</title></head>
 <body>
     <h1>Import Faculties via CSV</h1>
-    <nav><a href="index.php">Dashboard</a> | <a href="faculties.php">Back to Faculties</a></nav>
+    <nav><a href="index.php">Back to Faculty List</a></nav>
     <hr>
 
     <?php if ($previewData === null): ?>

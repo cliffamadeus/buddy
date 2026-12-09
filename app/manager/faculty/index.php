@@ -29,8 +29,8 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $pdo->beginTransaction();
         try {
-            // 1. Insert faculty
-            $stmt = $pdo->prepare("INSERT INTO users (faculty_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'faculty', 0)");
+             // 1. Insert faculty
+            $stmt = $pdo->prepare("INSERT INTO faculty (faculty_school_id, faculty_first_name, faculty_last_name, faculty_department, faculty_status, faculty_school_year) VALUES (?, ?, ?, ?, ?, ?)");
             $stmt->execute([$schoolId, $firstName, $lastName, $department, $status, $schoolYear]);
             $facultyId = (int) $pdo->lastInsertId();
 
@@ -41,7 +41,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // 3. Insert user
-            $stmt = $pdo->prepare("INSERT INTO users (faculty_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 0)");
+            $stmt = $pdo->prepare("INSERT INTO users (faculty_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'faculty', 0)");
             $stmt->execute([$facultyId, $email, $username, password_hash($password, PASSWORD_DEFAULT)]);
 
             $pdo->commit();
@@ -113,6 +113,11 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         th { background-color: #8cc63f; color: white; position: sticky; top: 0; z-index: 10; font-weight: bold; }
         tr:hover { background-color: #f9f9f9; }
 
+        /* Avatar Styling */
+        .avatar-cell { display: flex; align-items: center; gap: 10px; }
+        .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid #ddd; background: #eee; }
+        .avatar-placeholder { width: 32px; height: 32px; border-radius: 50%; background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #999; border: 1px solid #ddd; }
+
         /* Form Layout */
         .form-card { background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 6px; overflow-y: auto; flex-grow: 1; }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -137,7 +142,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="top-actions">
                     <div>
                         <a href="index.php?action=create" class="btn btn-primary">Add Faculty</a>
-                        <a href="../import-faculties.php" class="btn btn-secondary" style="margin-left: 10px;">Import via CSV</a>
+                        <a href="import-faculty.php" class="btn btn-secondary" style="margin-left: 10px;">Import via CSV</a>
                     </div>
                     <input type="text" id="facultySearch" class="search-input" placeholder="Search ID, Name, or Department..." onkeyup="filterFaculties()">
                 </div>
@@ -248,7 +253,16 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         <?php foreach ($faculties as $faculty): ?>
                             <tr class="faculty-row">
                                 <td><strong><?= htmlspecialchars($faculty['faculty_school_id']) ?></strong></td>
-                                <td><?= htmlspecialchars($faculty['faculty_first_name'] . ' ' . $faculty['faculty_last_name']) ?></td>
+                                <td>
+                                    <div class="avatar-cell">
+                                        <?php if (!empty($faculty['faculty_image'])): ?>
+                                            <img src="<?= htmlspecialchars($faculty['faculty_image']) ?>" alt="Avatar" class="avatar">
+                                        <?php else: ?>
+                                            <div class="avatar-placeholder">&#128100;</div>
+                                        <?php endif; ?>
+                                        <span><?= htmlspecialchars($faculty['faculty_first_name'] . ' ' . $faculty['faculty_last_name']) ?></span>
+                                    </div>
+                                </td>
                                 <td><?= htmlspecialchars($faculty['faculty_department']) ?></td>
                                 <td><?= htmlspecialchars(ucwords($faculty['faculty_status'])) ?></td>
                                 <td><?= htmlspecialchars($faculty['faculty_school_year']) ?></td>
