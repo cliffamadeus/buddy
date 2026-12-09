@@ -14,7 +14,7 @@ if ($studentId === false) {
 }
 
 $action = $_GET['action'] ?? '';
-$activeTab = $_GET['tab'] ?? 'details'; // Default tab is 'details'
+$activeTab = $_GET['tab'] ?? 'details'; 
 
 // 2. FETCH STUDENT DATA
 $stmt = $pdo->prepare("
@@ -78,7 +78,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POS
     }
 }
 
-// 4. HANDLE DELETE (Example Logic - Requires manager password confirmation)
+// 4. HANDLE DELETE
 if ($action === 'delete' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_student'])) {
     $password = $_POST['manager_password'] ?? '';
     
@@ -93,7 +93,6 @@ if ($action === 'delete' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POS
     }
 
     try {
-        // Delete the student. If your DB is set to CASCADE, it will delete linked users/grades.
         $stmt = $pdo->prepare("DELETE FROM students WHERE student_id = ?");
         $stmt->execute([$studentId]);
 
@@ -153,10 +152,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_grades']) && $st
     }
 }
 
-// 6. FETCH GRADES DATA
+// 6. FETCH GRADES DATA & COURSE PLAN LOGIC
 $groupedGrades = [];
 $existingGrades = [];
+$subjectsToTake = [];
+$totalUnitsToEnroll = 0;
+$nextSemesterName = '';
+$nextSemesterMaxUnits = 0;
+
 if ($student['curriculum_id']) {
+    // Fetch Subjects
     $stmt = $pdo->prepare("
         SELECT cs.year_level, cs.semester, sub.subject_id, sub.subject_code, sub.subject_title, sub.subject_units
         FROM curriculum_subjects cs
@@ -171,13 +176,88 @@ if ($student['curriculum_id']) {
     $stmt->execute([$studentId]);
     $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
-    // Group subjects
+    $semesterTotals = [];
+    $subjectGradeMap = [];
+
     foreach ($subjects as $sub) {
+        $subjectGradeMap[$sub['subject_id']] = $existingGrades[$sub['subject_id']] ?? null;
+        
         $key = $sub['year_level'] . ' - ' . $sub['semester'];
         if (!isset($groupedGrades[$key])) {
             $groupedGrades[$key] = [];
         }
         $groupedGrades[$key][] = $sub;
+
+        $block = $sub['year_level'] . '-' . $sub['semester'];
+        if (!isset($semesterTotals[$block])) {
+            $semesterTotals[$block] = 0;
+        }
+        $semesterTotals[$block] += (int)$sub['subject_units'];
+    }
+
+    // Fetch Prerequisites
+    $stmt = $pdo->prepare("
+        SELECT sp.subject_id, sp.prerequisite_subject_id 
+        FROM subject_prerequisites sp
+        JOIN curriculum_subjects cs ON sp.subject_id = cs.subject_id
+        WHERE cs.curriculum_id = ?
+    ");
+    $stmt->execute([$student['curriculum_id']]);
+    $prereqs = $stmt->fetchAll();
+    
+    $prereqMap = [];
+    foreach ($prereqs as $p) {
+        $prereqMap[$p['subject_id']][] = (int)$p['prerequisite_subject_id'];
+    }
+
+    // Course Plan Simulation
+    $nextYear = $student['student_year_level'];
+    $nextSem = '1st Semester'; // Default target
+    
+    $nextSemesterName = $nextYear . ' - ' . $nextSem;
+    $nextBlockKey = $nextYear . '-' . $nextSem;
+    $nextSemesterMaxUnits = $semesterTotals[$nextBlockKey] ?? 28;
+
+    // Retakes
+    foreach ($subjects as $sub) {
+        $grade = $existingGrades[$sub['subject_id']] ?? null;
+        if ($grade !== null && (float)$grade > 3.00) {
+            $subjectsToTake[] = [
+                'code' => $sub['subject_code'],
+                'title' => $sub['subject_title'],
+                'units' => (int)$sub['subject_units'],
+                'type' => 'Retake'
+            ];
+            $totalUnitsToEnroll += (int)$sub['subject_units'];
+        }
+    }
+
+    // New Subjects
+    foreach ($subjects as $sub) {
+        $grade = $existingGrades[$sub['subject_id']] ?? null;
+        
+        if ($sub['year_level'] === $nextYear && $sub['semester'] === $nextSem && $grade === null) {
+            $prereqMet = true;
+            if (isset($prereqMap[$sub['subject_id']])) {
+                foreach ($prereqMap[$sub['subject_id']] as $reqId) {
+                    $reqGrade = $subjectGradeMap[$reqId] ?? null;
+                    if ($reqGrade === null || (float)$reqGrade > 3.00) {
+                        $prereqMet = false;
+                        break;
+                    }
+                }
+            }
+
+            if ($prereqMet && ($totalUnitsToEnroll + (int)$sub['subject_units'] <= $nextSemesterMaxUnits)) {
+                $subjectsToTake[] = [
+                    'code' => $sub['subject_code'],
+                    'title' => $sub['subject_title'],
+                    'units' => (int)$sub['subject_units'],
+                    'type' => 'New'
+                ];
+                $totalUnitsToEnroll += (int)$sub['subject_units'];
+            }
+        }
     }
 }
 ?>
@@ -240,10 +320,10 @@ if ($student['curriculum_id']) {
         .form-row .form-group { flex: 1; }
         .action-bar { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; display: flex; gap: 10px; }
 
-        /* Grade Table */
-        .group-header { background-color: #8cc63f; color: white; padding: 10px 15px; font-weight: bold; font-size: 15px; border-radius: 4px; margin-top: 25px; margin-bottom: 10px; }
+        /* Grade Table & Course Plan */
+        .group-header { background-color: #8cc63f; color: white; padding: 10px 15px; font-weight: bold; font-size: 15px; border-radius: 4px; margin-top: 25px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
         .group-header:first-child { margin-top: 0; }
-        .eos-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; }
+        .eos-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; table-layout: fixed; }
         .eos-table th, .eos-table td { border: 1px solid #eee; padding: 10px; text-align: center; }
         .eos-table th { background-color: #f4f6f8; color: #333; font-weight: bold; }
         
@@ -254,6 +334,9 @@ if ($student['curriculum_id']) {
         .status-failed { color: red; font-weight: bold; }
         .status-inc { color: blue; font-weight: bold; }
         .status-ungraded { color: #666; font-style: italic; }
+        
+        .row-retake { background-color: #f8d7da; border-left: 4px solid #dc3545; }
+        .row-retake td { color: #721c24; }
 
         /* FAB */
         .fab { position: fixed; bottom: 30px; right: 30px; background-color: #007bff; color: white; border: none; border-radius: 50px; padding: 15px 30px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; }
@@ -261,11 +344,9 @@ if ($student['curriculum_id']) {
 
         /* Modal */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
-        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 600px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align: center;}
-        .modal-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; text-align: left; }
-        .modal-table th, .modal-table td { border: 1px solid #ddd; padding: 8px; }
-        .modal-table th { background: #f4f4f4; }
-        .modal-actions { display: flex; justify-content: center; gap: 10px; }
+        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align: center;}
+        .modal-actions { display: flex; justify-content: center; gap: 10px; margin-top: 20px;}
+        .modal-actions .btn { padding: 10px 20px; }
     </style>
 </head>
 <body>
@@ -288,6 +369,7 @@ if ($student['curriculum_id']) {
             <div class="tabs">
                 <button class="tab-btn <?= ($activeTab === 'details' && $action !== 'update' && $action !== 'delete') ? 'active' : '' ?>" onclick="window.location.href='student.php?id=<?= $secureId ?>&tab=details'">Student Details</button>
                 <button class="tab-btn <?= ($activeTab === 'grades') ? 'active' : '' ?>" onclick="window.location.href='student.php?id=<?= $secureId ?>&tab=grades'">Grades</button>
+                <button class="tab-btn <?= ($activeTab === 'plan') ? 'active' : '' ?>" onclick="window.location.href='student.php?id=<?= $secureId ?>&tab=plan'">Course Plan</button>
             </div>
 
             <!-- TAB 1: DETAILS -->
@@ -543,22 +625,57 @@ if ($student['curriculum_id']) {
                 <?php endif; ?>
             </div>
 
+            <!-- TAB 3: COURSE PLAN -->
+            <div class="tab-content <?= ($activeTab === 'plan') ? 'active' : '' ?>">
+                <h3 style="margin: 0 0 10px 0; font-size: 18px; color: #333;">Course Plan</h3>
+                <p style="color: #666; margin-bottom: 20px;">Based on the standing as <strong><?= htmlspecialchars($student['student_year_level']) ?></strong>, these are the subjects the student should enroll in for <strong><?= htmlspecialchars($nextSemesterName) ?></strong>.</p>
+
+                <?php if (!$student['curriculum_id']): ?>
+                    <p style="text-align: center; color: #666;">No curriculum assigned.</p>
+                <?php elseif (empty($subjectsToTake)): ?>
+                    <p style="text-align: center; color: #666;">No subjects available for the upcoming semester based on current standing and passed prerequisites.</p>
+                <?php else: ?>
+                    
+                    <div class="group-header">
+                        <span>Subjects to Enroll</span>
+                        <span>Total Units: <?= $totalUnitsToEnroll ?> / <?= $nextSemesterMaxUnits ?></span>
+                    </div>
+                    
+                    <table class="eos-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">Code</th>
+                                <th style="width: 55%;">Descriptive Title</th>
+                                <th style="width: 15%;">Units</th>
+                                <th style="width: 15%;">Type</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($subjectsToTake as $sub): 
+                                $rowClass = ($sub['type'] === 'Retake') ? 'row-retake' : '';
+                            ?>
+                                <tr class="<?= $rowClass ?>">
+                                    <td><strong><?= htmlspecialchars($sub['code']) ?></strong></td>
+                                    <td style="text-align: left;"><?= htmlspecialchars($sub['title']) ?></td>
+                                    <td><?= htmlspecialchars($sub['units']) ?></td>
+                                    <td><strong><?= htmlspecialchars($sub['type']) ?></strong></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    
+                <?php endif; ?>
+            </div>
+
         </div>
     </div>
 
-    <!-- Confirmation Modal -->
+    <!-- Confirmation Modal (Simplified) -->
     <div class="modal-overlay" id="confirmModal">
         <div class="modal-content">
             <h3>Confirm Grade Submissions</h3>
-            <p>Please review the graded subjects below before saving:</p>
+            <p id="modalMessage" style="font-size: 16px; margin: 20px 0;">You have entered grades for 0 subjects. Proceed?</p>
             
-            <table class="modal-table" id="reviewTable">
-                <thead>
-                    <tr><th>Code</th><th>Title</th><th>Grade</th><th>Status</th></tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-
             <div class="modal-actions">
                 <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
                 <button class="btn btn-primary" onclick="submitGrades()">Confirm & Save</button>
@@ -636,37 +753,22 @@ if ($student['curriculum_id']) {
             });
         });
 
-        // --- MODAL LOGIC ---
+        // --- MODAL LOGIC (Count Grades) ---
         function openModal() {
-            const reviewTbody = document.querySelector('#reviewTable tbody');
-            reviewTbody.innerHTML = ''; 
             const inputs = document.querySelectorAll('.grade-input');
-            let hasGrades = false;
+            let count = 0;
 
             inputs.forEach(input => {
-                const val = input.value.trim();
-                if (val !== '') {
-                    hasGrades = true;
-                    const code = input.getAttribute('data-code');
-                    const title = input.getAttribute('data-title');
-                    const subjectId = input.getAttribute('data-subject-id');
-                    
-                    const statusText = document.getElementById(`status-${subjectId}`).textContent.trim();
-                    const statusClass = document.getElementById(`status-${subjectId}`).className.replace('status-cell', '').trim();
-
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td><strong>${code}</strong></td>
-                        <td>${title}</td>
-                        <td style="text-align: center; font-weight: bold;">${val}</td>
-                        <td class="${statusClass}">${statusText}</td>
-                    `;
-                    reviewTbody.appendChild(tr);
+                if (input.value.trim() !== '') {
+                    count++;
                 }
             });
 
-            if (!hasGrades) {
-                reviewTbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #888;">No grades entered yet.</td></tr>';
+            const messageElement = document.getElementById('modalMessage');
+            if (count === 0) {
+                messageElement.textContent = "You have not entered any grades yet. Proceed anyway?";
+            } else {
+                messageElement.textContent = `You have entered grades for ${count} subject(s). Proceed to save?`;
             }
 
             document.getElementById('confirmModal').style.display = 'flex';
