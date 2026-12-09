@@ -1,5 +1,5 @@
 <?php
-require '../../../config/config.php';
+require '../../../config/config.php'; // Adjust path if your folder is directly manager/students.php
 requireRole('manager');
 requireCsrfToken();
 
@@ -26,7 +26,6 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->beginTransaction();
         try {
             $stmt = $pdo->prepare("INSERT INTO students (student_school_id, student_first_name, student_middle_name, student_last_name, student_course) VALUES (?, ?, ?, ?, ?)");
-            // If middle name is empty, pass null
             $middleName = $middleName === '' ? null : $middleName;
             $stmt->execute([$schoolId, $firstName, $middleName, $lastName, $course]);
             $studentId = (int) $pdo->lastInsertId();
@@ -43,19 +42,36 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-student', 'success');
         $_SESSION['alert'] = 'Student and user created successfully.';
-        header("Location: student.php?id=$studentId");
+        
+        // Redirect using the Secure ID
+        header("Location: student.php?id=" . generateSecureId($studentId));
         exit;
     }
 }
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><title>Students</title></head>
+<head>
+    <meta charset="UTF-8">
+    <title>Students</title>
+    <style>
+        .search-container {
+            margin-bottom: 15px;
+        }
+        .search-container input {
+            width: 100%;
+            max-width: 400px;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+    </style>
+</head>
 <body>
     <h1>Students</h1>
     <nav>
-        <a href="../index.php">Manager Dashboard</a> |
-        <a href="grades.php">Grades</a> |
+        <a href="../index.php">Dashboard</a> | <a href="../books.php">Books</a> | <a href="../borrow.php">Borrow</a>
     </nav>
     <hr>
 
@@ -101,9 +117,15 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php else: ?>
         <p>
             <a href="index.php?action=create">Add Student</a> | 
-            <a href="import-students.php">Import Students via CSV</a>
+            <a href="../import-students.php">Import Students via CSV</a>
         </p>
-        <table border="1" cellpadding="8">
+
+        <!-- Search Bar -->
+        <div class="search-container">
+            <input type="text" id="studentSearch" placeholder="Search by ID, Name, Course, or Year..." onkeyup="filterStudents()">
+        </div>
+
+        <table border="1" cellpadding="8" id="studentsTable">
             <thead>
                 <tr>
                     <th>School ID</th><th>Name</th><th>Course</th><th>Year Level</th><th>Status</th><th>Admission</th><th>Actions</th>
@@ -111,7 +133,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             </thead>
             <tbody>
                 <?php foreach ($students as $student): ?>
-                    <tr>
+                    <tr class="student-row">
                         <td><?= htmlspecialchars($student['student_school_id']) ?></td>
                         <td>
                             <?= htmlspecialchars($student['student_first_name']) ?> 
@@ -122,12 +144,36 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         <td><?= htmlspecialchars($student['student_year_level']) ?></td>
                         <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>
                         <td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td>
-                        <td><a href="student.php?id=<?= $student['student_id'] ?>">View / Edit</a></td>
+                        <td>
+                            <!-- Secure URL Applied Here -->
+                            <a href="student.php?id=<?= generateSecureId($student['student_id']) ?>">View / Edit</a>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
     <?php endif; ?>
-    <?php if (isset($_SESSION['alert'])): ?><script>alert(<?= json_encode($_SESSION['alert']) ?>);</script><?php unset($_SESSION['alert']); ?><?php endif; ?>
+    
+    <script>
+        function filterStudents() {
+            const input = document.getElementById('studentSearch');
+            const filter = input.value.toUpperCase();
+            const rows = document.querySelectorAll('.student-row');
+
+            rows.forEach(row => {
+                const text = row.textContent || row.innerText;
+                if (text.toUpperCase().indexOf(filter) > -1) {
+                    row.style.display = ''; 
+                } else {
+                    row.style.display = 'none'; 
+                }
+            });
+        }
+    </script>
+
+    <?php if (isset($_SESSION['alert'])): ?>
+        <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
+        <?php unset($_SESSION['alert']); ?>
+    <?php endif; ?>
 </body>
 </html>
