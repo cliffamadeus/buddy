@@ -1,7 +1,10 @@
 <?php
+// Turn on error reporting to see the actual 500 error cause
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
 
-require '../../config/config.php';
-
+require '../../../config/config.php';
 requireRole('manager');
 requireCsrfToken();
 
@@ -36,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
             // Remove BOM from the first line if it exists
             $bom = fread($handle, 3);
             if ($bom !== "\xEF\xBB\xBF") {
-                rewind($handle); // Not a BOM, go back to start
+                rewind($handle); 
             }
 
             // Skip the header row
@@ -49,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
 
             $successCount = 0;
             while (($data = fgetcsv($handle)) !== FALSE) {
-                if (empty($data[0])) continue; // Skip empty rows
+                if (empty($data[0])) continue;
 
                 // Clean up the data
                 $code  = trim($data[0]);
@@ -65,7 +68,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
 
             $pdo->commit();
             
-            // Clean up the temp file after successful import
             @unlink($filePath);
 
             logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'import-subjects', 'success');
@@ -109,17 +111,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
     $file = $_FILES['csv_file']['tmp_name'];
     $tempFileName = 'import_' . time() . '_' . uniqid() . '.csv';
     
-    if (move_uploaded_file($file, $tempDir . $tempFileName)) {
+    // 2. Safely move the file
+    if (is_uploaded_file($file) && move_uploaded_file($file, $tempDir . $tempFileName)) {
         
         $handle = fopen($tempDir . $tempFileName, "r");
         
-        // 2. Remove BOM from the first line if it exists
+        // 3. Remove BOM
         $bom = fread($handle, 3);
         if ($bom !== "\xEF\xBB\xBF") {
-            rewind($handle); // Not a BOM, go back to start
+            rewind($handle); 
         }
 
-        // 3. Check if file has a header / is not empty
+        // 4. Check header
         $headers = fgetcsv($handle);
         if (!$headers) {
             $_SESSION['alert'] = 'The uploaded CSV file is empty or invalid.';
@@ -132,18 +135,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
         $rowCount = 0;
         $hasErrors = false;
         
-        // 4. Read up to 100 rows for preview and validate columns
+        // 5. Read rows
         while (($data = fgetcsv($handle)) !== FALSE && $rowCount < 100) {
-            if (empty($data[0])) continue; // Skip empty rows
+            if (empty($data[0])) continue; 
             
-            // Validate column count (Must be at least 5)
             if (count($data) < 5) {
                 $_SESSION['alert'] = "Error on row " . ($rowCount + 2) . ": Missing columns. Check for missing commas or invalid formatting.";
                 $hasErrors = true;
                 break;
             }
             
-            // Clean up data for the preview so it looks nice
             $data[0] = trim($data[0]);
             $data[1] = trim(preg_replace('/\s+/', ' ', $data[1]));
             $data[2] = trim($data[2]);
@@ -155,7 +156,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
         }
         fclose($handle);
 
-        // If an error was caught in the loop, delete temp file and redirect
         if ($hasErrors) {
             @unlink($tempDir . $tempFileName);
             header('Location: import-subjects.php');
@@ -228,7 +228,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['preview_import'])) {
 
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-            <!-- We pass the temp file name to bypass uploading it again -->
             <input type="hidden" name="temp_file" value="<?= htmlspecialchars($tempFileName) ?>">
             
             <h3>Confirm Import</h3>
