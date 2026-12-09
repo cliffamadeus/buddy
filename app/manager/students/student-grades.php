@@ -228,8 +228,7 @@ if ($student && $student['curriculum_id']) {
     <!-- Top Bar with Navigation and Search -->
     <div class="top-bar">
         <div class="nav-links">
-            <a href="index.php">Dashboard</a>
-            <a href="students.php">Students List</a>
+            <a href="index.php">Students List</a>
         </div>
         
         <div class="student-search-container">
