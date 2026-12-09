@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_import'])) {
             fgetcsv($handle); // skip header
 
             $stmtFaculty = $pdo->prepare("INSERT INTO faculty (faculty_school_id, faculty_first_name, faculty_last_name, faculty_department, faculty_status, faculty_school_year) VALUES (?, ?, ?, ?, ?, ?)");
-            $stmtUser = $pdo->prepare("INSERT INTO users (faculty_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 0)");
+            $stmtUser = $pdo->prepare("INSERT INTO users (faculty_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'faculty', 0)");
             
             $successCount = 0;
             $defaultPassword = password_hash('password123', PASSWORD_DEFAULT);
