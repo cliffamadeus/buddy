@@ -22,13 +22,18 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $lec   = (float) ($_POST['subject_lec_hours'] ?? 0);
     $lab   = (float) ($_POST['subject_lab_hours'] ?? 0);
     $units = (float) ($_POST['subject_units'] ?? 0);
+    $subjectType = $_POST['subject_type'] ?? 'general';
     $preReqs = $_POST['pre_reqs'] ?? [];
+    
+    // Advanced Rule
+    $ruleType = $_POST['rule_type'] ?? 'none';
+    $ruleValue = $_POST['rule_value'] ?? null;
 
     if ($code !== '' && $title !== '') {
         $pdo->beginTransaction();
         try {
-            $stmt = $pdo->prepare("INSERT INTO subjects (subject_code, subject_title, subject_lec_hours, subject_lab_hours, subject_units) VALUES (?, ?, ?, ?, ?)");
-            $stmt->execute([$code, $title, $lec, $lab, $units]);
+            $stmt = $pdo->prepare("INSERT INTO subjects (subject_code, subject_title, subject_lec_hours, subject_lab_hours, subject_units, subject_type) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$code, $title, $lec, $lab, $units, $subjectType]);
             $newSubjectId = (int) $pdo->lastInsertId();
 
             if (!empty($preReqs)) {
@@ -37,6 +42,13 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->execute([$newSubjectId, (int)$preReqId]);
                 }
             }
+
+            // Insert Advanced Rule if not 'none'
+            if ($ruleType !== 'none') {
+                $stmt = $pdo->prepare("INSERT INTO subject_rules (subject_id, rule_type, rule_value) VALUES (?, ?, ?)");
+                $stmt->execute([$newSubjectId, $ruleType, $ruleValue]);
+            }
+
             $pdo->commit();
             logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'create-subject-ID-' . $newSubjectId, 'success');
             $_SESSION['alert'] = 'Subject created successfully.';
@@ -61,20 +73,30 @@ if ($action === 'update' && $subjectId > 0) {
     $stmt->execute([$subjectId]);
     $currentPreReqs = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
+    // Fetch current advanced rule
+    $stmt = $pdo->prepare("SELECT rule_type, rule_value FROM subject_rules WHERE subject_id = ?");
+    $stmt->execute([$subjectId]);
+    $currentRule = $stmt->fetch();
+
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $code  = trim($_POST['subject_code'] ?? '');
         $title = trim($_POST['subject_title'] ?? '');
         $lec   = (float) ($_POST['subject_lec_hours'] ?? 0);
         $lab   = (float) ($_POST['subject_lab_hours'] ?? 0);
         $units = (float) ($_POST['subject_units'] ?? 0);
+        $subjectType = $_POST['subject_type'] ?? 'general';
         $preReqs = $_POST['pre_reqs'] ?? [];
+        
+        $ruleType = $_POST['rule_type'] ?? 'none';
+        $ruleValue = $_POST['rule_value'] ?? null;
 
         if ($code !== '' && $title !== '') {
             $pdo->beginTransaction();
             try {
-                $stmt = $pdo->prepare("UPDATE subjects SET subject_code = ?, subject_title = ?, subject_lec_hours = ?, subject_lab_hours = ?, subject_units = ? WHERE subject_id = ?");
-                $stmt->execute([$code, $title, $lec, $lab, $units, $subjectId]);
+                $stmt = $pdo->prepare("UPDATE subjects SET subject_code = ?, subject_title = ?, subject_lec_hours = ?, subject_lab_hours = ?, subject_units = ?, subject_type = ? WHERE subject_id = ?");
+                $stmt->execute([$code, $title, $lec, $lab, $units, $subjectType, $subjectId]);
 
+                // Update Subject Pre-reqs
                 $stmt = $pdo->prepare("DELETE FROM subject_prerequisites WHERE subject_id = ?");
                 $stmt->execute([$subjectId]);
 
@@ -84,6 +106,16 @@ if ($action === 'update' && $subjectId > 0) {
                         $stmt->execute([$subjectId, (int)$preReqId]);
                     }
                 }
+
+                // Update Advanced Rules
+                $stmt = $pdo->prepare("DELETE FROM subject_rules WHERE subject_id = ?");
+                $stmt->execute([$subjectId]);
+
+                if ($ruleType !== 'none') {
+                    $stmt = $pdo->prepare("INSERT INTO subject_rules (subject_id, rule_type, rule_value) VALUES (?, ?, ?)");
+                    $stmt->execute([$subjectId, $ruleType, $ruleValue]);
+                }
+
                 $pdo->commit();
                 logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-subject-ID-' . $subjectId, 'success');
                 $_SESSION['alert'] = 'Subject updated successfully.';
@@ -116,11 +148,9 @@ if ($action === 'delete' && $subjectId > 0) {
     <meta charset="UTF-8">
     <title>Subjects Management</title>
     <style>
-        /* Fit to one screen */
         html, body { height: 100%; margin: 0; overflow: hidden; font-family: sans-serif; background-color: #f4f6f8; }
         .page-container { display: flex; flex-direction: column; height: 100vh; padding: 20px; box-sizing: border-box; }
         
-        /* Static Header & Top Bar */
         .header-area { flex-shrink: 0; margin-bottom: 15px; }
         h1 { margin: 0 0 10px 0; font-size: 24px; color: #333; }
         nav { margin-bottom: 15px; font-size: 14px; }
@@ -129,7 +159,6 @@ if ($action === 'delete' && $subjectId > 0) {
 
         .top-actions { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 15px; border: 1px solid #ccc; border-radius: 6px; }
         
-        /* Buttons */
         .btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
         .btn-primary { background-color: #007bff; color: white; }
         .btn-primary:hover { background-color: #0056b3; }
@@ -140,25 +169,22 @@ if ($action === 'delete' && $subjectId > 0) {
 
         .search-input { padding: 8px 12px; width: 300px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
 
-        /* Scrollable Table Container */
         .table-container { flex-grow: 1; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 6px; }
         table { width: 100%; border-collapse: collapse; font-size: 14px; }
         th, td { padding: 10px 15px; text-align: left; border-bottom: 1px solid #eee; }
         th { background-color: #8cc63f; color: white; position: sticky; top: 0; z-index: 10; font-weight: bold; }
         tr:hover { background-color: #f9f9f9; }
 
-        /* Prerequisite list formatting */
         .prereq-list { margin: 0; padding-left: 15px; font-size: 12px; line-height: 1.4; }
         .prereq-title { color: #666; display: block; }
+        .rule-badge { display: inline-block; background: #f8d7da; color: #721c24; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-top: 4px; border: 1px solid #f5c6cb; }
 
-        /* Form Layout (fits on screen) */
         .form-card { background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 6px; overflow-y: auto; flex-grow: 1; }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
         .form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         
-        /* Multi-select */
         .searchable-select { position: relative; width: 100%; }
         .searchable-select-input { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
         .searchable-select-dropdown { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ccc; max-height: 150px; overflow-y: auto; z-index: 1000; display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
@@ -172,7 +198,6 @@ if ($action === 'delete' && $subjectId > 0) {
 <body>
 
     <div class="page-container">
-        <!-- Header Area -->
         <div class="header-area">
             <h1>Subjects Management</h1>
             <nav><a href="../index.php">&larr; Back to Dashboard</a></nav>
@@ -190,7 +215,6 @@ if ($action === 'delete' && $subjectId > 0) {
             <?php endif; ?>
         </div>
 
-        <!-- Content Area -->
         <?php if ($action === 'create' || $action === 'update'): ?>
             
             <div class="form-card">
@@ -221,10 +245,19 @@ if ($action === 'delete' && $subjectId > 0) {
                                     <input type="number" step="0.1" class="form-control" name="subject_units" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_units']) : '3.0' ?>" required>
                                 </div>
                             </div>
+                            
+                            <div class="form-group">
+                                <label>Subject Type</label>
+                                <select name="subject_type" class="form-control">
+                                    <option value="core" <?= ($action === 'update' && $editSubject['subject_type'] === 'core') ? 'selected' : '' ?>>Core Subject (Priority)</option>
+                                    <option value="major" <?= ($action === 'update' && $editSubject['subject_type'] === 'major') ? 'selected' : '' ?>>Major Subject</option>
+                                    <option value="general" <?= ($action === 'update' && $editSubject['subject_type'] === 'general') ? 'selected' : '' ?>>General / Elective</option>
+                                </select>
+                            </div>
                         </div>
                         <div>
                             <div class="form-group">
-                                <label>Pre-Requisites</label>
+                                <label>Specific Subject Prerequisites</label>
                                 <div class="searchable-select" id="preReqContainer">
                                     <div class="selected-chips" id="selected-chips"></div>
                                     <input type="text" class="searchable-select-input" id="preReqSearch" placeholder="Type to search subjects..." autocomplete="off">
@@ -240,6 +273,22 @@ if ($action === 'delete' && $subjectId > 0) {
                                     <div id="hidden-inputs"></div>
                                 </div>
                             </div>
+
+                            <div class="form-group" style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed #ccc;">
+                                <label>Advanced Prerequisite Rule</label>
+                                <select name="rule_type" class="form-control" id="ruleTypeSelect">
+                                    <option value="none" <?= ($action === 'update' && (!isset($currentRule['rule_type']) || $currentRule['rule_type'] === 'none')) ? 'selected' : '' ?>>None (Rely on specific subjects)</option>
+                                    <option value="year_standing" <?= ($action === 'update' && isset($currentRule['rule_type']) && $currentRule['rule_type'] === 'year_standing') ? 'selected' : '' ?>>Year Standing</option>
+                                    <option value="major_requirement" <?= ($action === 'update' && isset($currentRule['rule_type']) && $currentRule['rule_type'] === 'major_requirement') ? 'selected' : '' ?>>Every Major Subject Passed</option>
+                                </select>
+                                <div id="ruleValueContainer" style="margin-top: 10px; display: none;">
+                                    <label>Select Year Required:</label>
+                                    <select name="rule_value" class="form-control">
+                                        <option value="3rd year standing" <?= ($action === 'update' && isset($currentRule['rule_value']) && $currentRule['rule_value'] === '3rd year standing') ? 'selected' : '' ?>>3rd Year Standing</option>
+                                        <option value="4th year standing" <?= ($action === 'update' && isset($currentRule['rule_value']) && $currentRule['rule_value'] === '4th year standing') ? 'selected' : '' ?>>4th Year Standing</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -252,6 +301,21 @@ if ($action === 'delete' && $subjectId > 0) {
 
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
+                    // Handle Advanced Rule Dropdown UI
+                    const ruleTypeSelect = document.getElementById('ruleTypeSelect');
+                    const ruleValueContainer = document.getElementById('ruleValueContainer');
+
+                    function toggleRuleValue() {
+                        if (ruleTypeSelect.value === 'year_standing') {
+                            ruleValueContainer.style.display = 'block';
+                        } else {
+                            ruleValueContainer.style.display = 'none';
+                        }
+                    }
+                    ruleTypeSelect.addEventListener('change', toggleRuleValue);
+                    toggleRuleValue(); // Initial call
+
+                    // Handle Searchable Prereqs
                     const container = document.getElementById('preReqContainer');
                     const searchInput = document.getElementById('preReqSearch');
                     const dropdown = document.getElementById('preReqDropdown');
@@ -353,7 +417,8 @@ if ($action === 'delete' && $subjectId > 0) {
                             <th>Lec</th>
                             <th>Lab</th>
                             <th>Units</th>
-                            <th>Prerequisites</th>
+                            <th>Type</th>
+                            <th>Prerequisites & Rules</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -366,7 +431,17 @@ if ($action === 'delete' && $subjectId > 0) {
                                 <td><?= htmlspecialchars($subject['subject_lab_hours']) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_units']) ?></td>
                                 <td>
+                                    <?php if ($subject['subject_type'] === 'core'): ?>
+                                        <span style="display: inline-block; background: #fff3cd; color: #856404; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid #ffeeba;">CORE</span>
+                                    <?php elseif ($subject['subject_type'] === 'major'): ?>
+                                        <span style="display: inline-block; background: #e3f2fd; color: #0056b3; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid #b8daff;">MAJOR</span>
+                                    <?php else: ?>
+                                        <span style="display: inline-block; background: #f0f0f0; color: #666; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid #ddd;">GEN</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
                                     <?php
+                                    // 1. Specific Subjects
                                     $stmtReq = $pdo->prepare("
                                         SELECT s.subject_code, s.subject_title 
                                         FROM subject_prerequisites sp
@@ -377,7 +452,7 @@ if ($action === 'delete' && $subjectId > 0) {
                                     $reqs = $stmtReq->fetchAll(PDO::FETCH_ASSOC);
                                     
                                     if (empty($reqs)) {
-                                        echo '<span style="color: #999; font-style: italic;">None</span>';
+                                        echo '<span style="color: #999; font-style: italic; font-size: 12px;">No specific subjects</span>';
                                     } else {
                                         echo '<ul class="prereq-list">';
                                         foreach ($reqs as $req) {
@@ -387,6 +462,16 @@ if ($action === 'delete' && $subjectId > 0) {
                                             echo '</li>';
                                         }
                                         echo '</ul>';
+                                    }
+
+                                    // 2. Advanced Rule
+                                    $stmtRule = $pdo->prepare("SELECT rule_type, rule_value FROM subject_rules WHERE subject_id = ?");
+                                    $stmtRule->execute([$subject['subject_id']]);
+                                    $rule = $stmtRule->fetch();
+                                    
+                                    if ($rule && $rule['rule_type'] !== 'none') {
+                                        $label = $rule['rule_type'] === 'year_standing' ? ucwords($rule['rule_value']) : 'All Majors Passed';
+                                        echo '<div class="rule-badge">Requires: ' . htmlspecialchars($label) . '</div>';
                                     }
                                     ?>
                                 </td>

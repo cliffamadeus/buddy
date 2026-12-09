@@ -12,3 +12,10 @@ CREATE TABLE IF NOT EXISTS `subject_rules` (
     UNIQUE KEY `subject_rule_unique` (`subject_id`),
     CONSTRAINT `subject_rules_ibfk_1` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`subject_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Drop the old boolean if it exists
+ALTER TABLE `subjects` DROP COLUMN `is_major`;
+
+-- Add the new subject_type column
+ALTER TABLE `subjects` 
+ADD COLUMN `subject_type` ENUM('core', 'major', 'general') NOT NULL DEFAULT 'general' AFTER `subject_units`;
