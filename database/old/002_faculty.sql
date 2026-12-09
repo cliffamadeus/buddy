@@ -31,7 +31,3 @@ CREATE TABLE IF NOT EXISTS faculty_specializations (
     FOREIGN KEY (specialization_id) REFERENCES specializations(specialization_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 4. Add faculty_id to users table
-ALTER TABLE users 
-ADD COLUMN faculty_id INT NULL AFTER student_id,
-ADD CONSTRAINT fk_users_faculty FOREIGN KEY (faculty_id) REFERENCES faculty(faculty_id) ON DELETE SET NULL;

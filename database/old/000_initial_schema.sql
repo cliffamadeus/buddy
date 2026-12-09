@@ -1,19 +1,14 @@
-CREATE TABLE IF NOT EXISTS activity_logs(
-    activity_log_id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id VARCHAR(50),
-    user_email VARCHAR(50),
-    activity_log_action VARCHAR(50) NOT NULL,
-    activity_log_status ENUM('success','failed') DEFAULT 'success',
+CREATE TABLE `activity_logs` (
+    `activity_log_id` int(11) NOT NULL,
+    `user_id` varchar(50) DEFAULT NULL,
+    `user_email` varchar(50) DEFAULT NULL,
+    `activity_log_action` varchar(50) NOT NULL,
+    `activity_log_status` enum('success','failed') DEFAULT 'success',
+    `activity_log_ip_address` varchar(45) DEFAULT NULL,
+    `activity_log_user_agent` varchar(255) DEFAULT NULL,
+    `activity_log_created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-    -- Client Parameters
-    activity_log_ip_address VARCHAR(45),
-    activity_log_user_agent VARCHAR(255),
-
-    -- Timestamp
-    activity_log_created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- September 7, 2026
 
 CREATE TABLE IF NOT EXISTS users(
     user_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -103,3 +98,8 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
 
     UNIQUE KEY uniq_pending_per_user (user_id, reset_pending_marker)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 4. Add faculty_id to users table
+ALTER TABLE users 
+ADD COLUMN faculty_id INT NULL AFTER student_id,
+ADD CONSTRAINT fk_users_faculty FOREIGN KEY (faculty_id) REFERENCES faculty(faculty_id) ON DELETE SET NULL;
