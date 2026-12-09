@@ -114,7 +114,7 @@ if ($action === 'delete' && $subjectId > 0) {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Subjects/title>
+    <title>Subjects</title>
     <style>
         /* Styling for the custom searchable multi-select */
         .searchable-select { position: relative; width: 100%; max-width: 400px; }

@@ -1,6 +1,7 @@
 <?php
 
 require '../../../config/config.php';
+
 requireRole('manager');
 requireCsrfToken();
 
@@ -17,33 +18,38 @@ if (!$student) {
     exit;
 }
 
+// Fetch all curriculums for the dropdown
+$stmt = $pdo->query("SELECT * FROM curriculums ORDER BY curriculum_name");
+$allCurriculums = $stmt->fetchAll();
+
 // Update Student
 if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $schoolId   = trim($_POST['student_school_id'] ?? '');
-    $firstName  = trim($_POST['student_first_name'] ?? '');
-    $middleName = trim($_POST['student_middle_name'] ?? '');
-    $lastName   = trim($_POST['student_last_name'] ?? '');
-    $course     = trim($_POST['student_course'] ?? '');
-    $status     = $_POST['student_status'] ?? 'regular';
-    $admission  = $_POST['student_admission_status'] ?? 'enrolled';
-    $yearLevel  = $_POST['student_year_level'] ?? '1st Year';
+    $schoolId     = trim($_POST['student_school_id'] ?? '');
+    $firstName    = trim($_POST['student_first_name'] ?? '');
+    $middleName   = trim($_POST['student_middle_name'] ?? '');
+    $lastName     = trim($_POST['student_last_name'] ?? '');
+    $course       = trim($_POST['student_course'] ?? '');
+    $status       = $_POST['student_status'] ?? 'regular';
+    $admission    = $_POST['student_admission_status'] ?? 'enrolled';
+    $yearLevel    = $_POST['student_year_level'] ?? '1st Year';
+    $curriculumId = (int)($_POST['curriculum_id'] ?? 0);
+    $curriculumId = $curriculumId === 0 ? null : $curriculumId;
 
     if ($schoolId !== '' && $firstName !== '' && $lastName !== '' && $course !== '') {
         try {
             $middleName = $middleName === '' ? null : $middleName;
             
-            // Execute Update
             $stmt = $pdo->prepare("
                 UPDATE students 
-                SET student_school_id = ?, student_first_name = ?, student_middle_name = ?, student_last_name = ?, student_course = ?, student_status = ?, student_admission_status = ?, student_year_level = ? 
+                SET student_school_id = ?, student_first_name = ?, student_middle_name = ?, student_last_name = ?, 
+                    student_course = ?, student_status = ?, student_admission_status = ?, student_year_level = ?, 
+                    curriculum_id = ?
                 WHERE student_id = ?
             ");
-            $stmt->execute([$schoolId, $firstName, $middleName, $lastName, $course, $status, $admission, $yearLevel, $studentId]);
+            $stmt->execute([$schoolId, $firstName, $middleName, $lastName, $course, $status, $admission, $yearLevel, $curriculumId, $studentId]);
 
-            // Log Success
             if (isset($_SESSION['user_id'])) {
-                $logAction = 'update-student-ID-' . $studentId; 
-                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, $logAction, 'success');
+                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student-ID-' . $studentId, 'success');
             }
 
             $_SESSION['alert'] = 'Student updated successfully.';
@@ -51,12 +57,9 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
 
         } catch (PDOException $e) {
-            // Log Failure
             if (isset($_SESSION['user_id'])) {
-                $logAction = 'update-student-ID-' . $studentId;
-                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, $logAction, 'failed');
+                logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'] ?? null, 'update-student-ID-' . $studentId, 'failed');
             }
-
             $_SESSION['alert'] = 'Database Error: ' . $e->getMessage();
             header("Location: student.php?action=update&id=$studentId");
             exit;
@@ -69,15 +72,12 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Student Profile</title>
+    <title>Student Profile - Library System</title>
 </head>
 <body>
     <h1>Student Profile</h1>
     <nav>
-        <a href="index.php">Dashboard</a> |
-        <a href="students.php">Students List</a> |
-        <a href="books.php">Books</a> |
-        <a href="borrow.php">Borrow</a>
+        <a href="index.php">Back to Students List</a> |
     </nav>
     <hr>
 
@@ -85,22 +85,10 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         <h2>Update Student</h2>
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-            <p>
-                <label>School ID</label><br>
-                <input type="text" name="student_school_id" value="<?= htmlspecialchars($student['student_school_id']) ?>" required>
-            </p>
-            <p>
-                <label>First Name</label><br>
-                <input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required>
-            </p>
-            <p>
-                <label>Middle Name (Optional)</label><br>
-                <input type="text" name="student_middle_name" value="<?= htmlspecialchars($student['student_middle_name'] ?? '') ?>">
-            </p>
-            <p>
-                <label>Last Name</label><br>
-                <input type="text" name="student_last_name" value="<?= htmlspecialchars($student['student_last_name']) ?>" required>
-            </p>
+            <p><label>School ID</label><br><input type="text" name="student_school_id" value="<?= htmlspecialchars($student['student_school_id']) ?>" required></p>
+            <p><label>First Name</label><br><input type="text" name="student_first_name" value="<?= htmlspecialchars($student['student_first_name']) ?>" required></p>
+            <p><label>Middle Name (Optional)</label><br><input type="text" name="student_middle_name" value="<?= htmlspecialchars($student['student_middle_name'] ?? '') ?>"></p>
+            <p><label>Last Name</label><br><input type="text" name="student_last_name" value="<?= htmlspecialchars($student['student_last_name']) ?>" required></p>
             <p>
                 <label>Course</label><br>
                 <select name="student_course" required>
@@ -135,6 +123,17 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     <option value="not enrolled" <?= $student['student_admission_status'] === 'not enrolled' ? 'selected' : '' ?>>Not Enrolled</option>
                 </select>
             </p>
+            <p>
+                <label>Assigned Curriculum</label><br>
+                <select name="curriculum_id">
+                    <option value="">-- No Curriculum Assigned --</option>
+                    <?php foreach ($allCurriculums as $curr): ?>
+                        <option value="<?= $curr['curriculum_id'] ?>" <?= $student['curriculum_id'] == $curr['curriculum_id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($curr['curriculum_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </p>
             <button type="submit">Update</button>
             <a href="student.php?id=<?= $student['student_id'] ?>">Cancel</a>
         </form>
@@ -148,29 +147,28 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <table border="1" cellpadding="8">
             <tbody>
+                <tr><th>School ID</th><td><?= htmlspecialchars($student['student_school_id']) ?></td></tr>
+                <tr><th>Course</th><td><?= htmlspecialchars($student['student_course']) ?></td></tr>
+                <tr><th>Year Level</th><td><?= htmlspecialchars($student['student_year_level']) ?></td></tr>
+                <tr><th>Status</th><td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td></tr>
+                <tr><th>Admission Status</th><td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td></tr>
+                <tr><th>Registered On</th><td><?= htmlspecialchars($student['student_created_at']) ?></td></tr>
                 <tr>
-                    <th>School ID</th>
-                    <td><?= htmlspecialchars($student['student_school_id']) ?></td>
-                </tr>
-                <tr>
-                    <th>Course</th>
-                    <td><?= htmlspecialchars($student['student_course']) ?></td>
-                </tr>
-                <tr>
-                    <th>Year Level</th>
-                    <td><?= htmlspecialchars($student['student_year_level']) ?></td>
-                </tr>
-                <tr>
-                    <th>Status</th>
-                    <td><?= htmlspecialchars(ucfirst($student['student_status'])) ?></td>
-                </tr>
-                <tr>
-                    <th>Admission Status</th>
-                    <td><?= htmlspecialchars(ucwords($student['student_admission_status'])) ?></td>
-                </tr>
-                <tr>
-                    <th>Registered On</th>
-                    <td><?= htmlspecialchars($student['student_created_at']) ?></td>
+                    <th>Curriculum</th>
+                    <td>
+                        <?php 
+                        if ($student['curriculum_id']) {
+                            foreach ($allCurriculums as $c) {
+                                if ($c['curriculum_id'] == $student['curriculum_id']) {
+                                    echo htmlspecialchars($c['curriculum_name']);
+                                    break;
+                                }
+                            }
+                        } else {
+                            echo "None Assigned";
+                        }
+                        ?>
+                    </td>
                 </tr>
             </tbody>
         </table>
@@ -178,6 +176,9 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         <br>
         <p>
             <a href="student.php?action=update&id=<?= $student['student_id'] ?>">Edit Student Details</a>
+            <?php if (!empty($student['curriculum_id'])): ?>
+                | <a href="student-grades.php?id=<?= $student['student_id'] ?>" style="font-weight: bold; color: green;">Manage Student Grades</a>
+            <?php endif; ?>
         </p>
     <?php endif; ?>
 
