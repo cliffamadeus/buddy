@@ -67,6 +67,7 @@ $stmt = $pdo->prepare("
         u.user_username, 
         u.user_created_at,
         s.student_id,
+        s.student_school_id,
         s.student_first_name, 
         s.student_last_name, 
         s.student_course,
@@ -123,7 +124,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
     $allCurriculumSubjects = $stmt->fetchAll();
 
     $semesterTotals = [];
-    $subjectGradeMap = []; // Map subject_id to grade
+    $subjectGradeMap = []; 
 
     foreach ($allCurriculumSubjects as $sub) {
         $subjectGradeMap[$sub['subject_id']] = $sub['grade'];
@@ -168,7 +169,6 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
 
     // 3. Logic for "Next Semester" Course Plan
     if ($section === 'plan') {
-        // Target the immediate 1st Semester of the student's current year
         $nextYear = $profile['student_year_level'];
         $nextSem = '1st Semester'; 
         
@@ -180,31 +180,28 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
         $nextBlockKey = $nextYear . '-' . $nextSem;
         $nextSemesterMaxUnits = $semesterTotals[$nextBlockKey] ?? 28;
 
-        // Gather failed subjects (retakes) first
+        // Retakes
         foreach ($allCurriculumSubjects as $sub) {
             if ($sub['grade'] !== null && (float)$sub['grade'] > 3.00) {
                 $subjectsToTake[] = [
                     'code' => $sub['subject_code'],
                     'title' => $sub['subject_title'],
                     'units' => (int)$sub['subject_units'],
-                    'type' => 'Retake',
-                    'priority' => 'High'
+                    'type' => 'Retake'
                 ];
                 $totalUnitsToEnroll += (int)$sub['subject_units'];
             }
         }
 
-        // Gather new subjects for the targeted semester
+        // New Subjects
         foreach ($allCurriculumSubjects as $sub) {
             if ($sub['year_level'] === $nextYear && $sub['semester'] === $nextSem) {
                 if ($sub['grade'] === null) {
                     
-                    // Check Prerequisites
                     $prereqMet = true;
                     if (isset($prereqMap[$sub['subject_id']])) {
                         foreach ($prereqMap[$sub['subject_id']] as $reqId) {
                             $reqGrade = $subjectGradeMap[$reqId] ?? null;
-                            // Prerequisite must be taken AND passed
                             if ($reqGrade === null || (float)$reqGrade > 3.00) {
                                 $prereqMet = false;
                                 break;
@@ -212,15 +209,13 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
                         }
                     }
 
-                    // Only add if prerequisites are met and units don't exceed max
                     if ($prereqMet) {
                         if (($totalUnitsToEnroll + (int)$sub['subject_units']) <= $nextSemesterMaxUnits) {
                             $subjectsToTake[] = [
                                 'code' => $sub['subject_code'],
                                 'title' => $sub['subject_title'],
                                 'units' => (int)$sub['subject_units'],
-                                'type' => 'New',
-                                'priority' => 'Normal'
+                                'type' => 'New'
                             ];
                             $totalUnitsToEnroll += (int)$sub['subject_units'];
                         }
@@ -236,117 +231,324 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Student Portal</title>
     
+    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
     <style>
-        html, body { height: 100%; margin: 0; overflow: hidden; font-family: sans-serif; background-color: #f4f6f8; }
-        .page-container { display: flex; flex-direction: column; height: 100vh; padding: 20px; box-sizing: border-box; max-width: 1000px; margin: 0 auto; }
-        
-        /* Header */
-        .header-area { flex-shrink: 0; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
-        h1 { margin: 0; font-size: 24px; color: #333; }
-        
-        .nav-links a { text-decoration: none; color: #007bff; margin-right: 15px; font-weight: bold; }
-        .nav-links a:hover { text-decoration: underline; }
-        
-        .btn-signout { background: #dc3545; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; text-decoration: none; font-size: 14px;}
-        .btn-signout:hover { background-color: #c82333; }
-
-        /* Main Content Card */
-        .content-card { background: #fff; border: 1px solid #ccc; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
-        
-        /* Scrollable inner area */
-        .scroll-area { padding: 30px; overflow-y: auto; flex-grow: 1; }
-
-        /* ID Card Style Profile */
-        .profile-header { border-bottom: 2px solid #8cc63f; padding-bottom: 20px; margin-bottom: 25px; display: flex; align-items: center; gap: 20px; }
-        .avatar { width: 90px; height: 90px; border-radius: 50%; background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 50px; border: 3px solid #ddd; color: #999; }
-        .profile-info h2 { margin: 0 0 5px 0; color: #1a1a1a; font-size: 24px; text-transform: uppercase; letter-spacing: 0.5px;}
-        .profile-info p { margin: 0; color: #666; font-size: 14px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
-        
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 30px; background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #eee; }
-        .info-group { padding: 10px; border-bottom: 1px solid #e0e0e0; }
-        .info-group:nth-last-child(-n+2) { border-bottom: none; }
-        .info-label { font-size: 12px; text-transform: uppercase; color: #888; font-weight: bold; margin-bottom: 4px; }
-        .info-value { font-size: 16px; color: #333; font-weight: 500; }
-
-        /* Buttons */
-        .btn { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
-        .btn-primary { background-color: #007bff; color: white; }
-        .btn-primary:hover { background-color: #0056b3; }
-        .btn-secondary { background-color: #6c757d; color: white; }
-        .btn-secondary:hover { background-color: #5a6268; }
-        
-        /* Table Styling */
-        .eos-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 10px; table-layout: fixed; }
-        .eos-table th, .eos-table td { padding: 10px; text-align: left; border: 1px solid #eee; }
-        .eos-table th { background-color: #f4f6f8; color: #333; font-weight: bold; }
-        
-        /* Group Headers */
-        .group-header { background-color: #8cc63f; color: white; padding: 10px 15px; font-weight: bold; font-size: 15px; border-radius: 4px; margin-top: 25px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-        .group-header:first-child { margin-top: 0; }
-
-        /* Status Colors */
-        .status-passed { color: green; font-weight: bold; }
-        .status-failed { color: red; font-weight: bold; }
-        .status-inc { color: blue; font-weight: bold; }
-        .status-ungraded { color: #666; font-style: italic; }
-        
-        /* Course Plan Highlight */
-        .row-retake { background-color: #f8d7da; border-left: 4px solid #dc3545; }
-        .row-retake td { color: #721c24; }
-        
-        .alert-info { padding: 15px; background-color: #e2e3e5; border: 1px solid #d6d8db; border-radius: 4px; color: #383d41; margin-bottom: 20px; }
-        
-        /* Minimal Footer for Password Reset */
-        .footer-action { margin-top: 40px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; }
-        .footer-action a { color: #007bff; text-decoration: none; font-size: 14px; }
-        .footer-action a:hover { text-decoration: underline; }
-        
-        /* Fixed Footer for Grand Total */
-        .fixed-total { 
-            flex-shrink: 0;
-            background: #e9ecef; 
-            padding: 15px 30px; 
-            text-align: right; 
-            font-weight: bold; 
-            font-size: 16px; 
-            border-top: 1px solid #ccc;
-            border-bottom-left-radius: 8px;
-            border-bottom-right-radius: 8px;
+        :root {
+            --bg-color: #f5f7fa;
+            --surface-color: #ffffff;
+            --primary-color: #2196F3;
+            --primary-dark: #1976D2;
+            --primary-light: #e3f2fd;
+            --text-main: #212121;
+            --text-muted: #757575;
+            --divider: #e0e0e0;
+            --shadow-1: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+            --shadow-2: 0 3px 6px rgba(0,0,0,0.16), 0 3px 6px rgba(0,0,0,0.23);
+            --radius: 4px;
         }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: 'Roboto', sans-serif; background-color: var(--bg-color); color: var(--text-main); }
+        
+        .page-container { display: flex; flex-direction: column; height: 100vh; width: 100%; max-width: 600px; margin: 0 auto; position: relative; }
+
+        /* App Bar */
+        .app-bar {
+            background-color: var(--primary-color);
+            color: white;
+            height: 56px;
+            padding: 0 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow-2);
+            z-index: 100;
+            position: fixed;
+            top: 0;
+            width: 100%;
+            max-width: 600px;
+        }
+        .app-bar h1 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: 0.5px; }
+        .btn-signout { 
+            background: transparent; 
+            color: white; 
+            border: 1px solid rgba(255,255,255,0.5); 
+            padding: 6px 12px; 
+            border-radius: var(--radius); 
+            cursor: pointer; 
+            font-weight: 500; 
+            font-size: 13px; 
+            text-transform: uppercase;
+        }
+
+        /* Main Content Area */
+        .main-content { 
+            flex-grow: 1; 
+            overflow-y: auto; 
+            padding: 76px 16px 140px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Unified ID Card */
+        .id-card {
+            --id-header-height: 80px;
+            --id-avatar-size: 90px;
+            --id-avatar-border: 4px;
+
+            background: var(--surface-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow-1);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .id-card-header {
+            background-color: var(--primary-color);
+            height: var(--id-header-height);
+        }
+
+        /* Avatar overlaps the header and body by half its height */
+        .id-card-avatar {
+            position: absolute;
+            top: calc(var(--id-header-height) - (var(--id-avatar-size) / 2));
+            left: 50%;
+            transform: translateX(-50%);
+            width: var(--id-avatar-size);
+            height: var(--id-avatar-size);
+            border: var(--id-avatar-border) solid var(--surface-color);
+            border-radius: 50%;
+            background: var(--bg-color);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .id-card-avatar img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .id-card-body {
+            padding: calc(var(--id-avatar-size) / 2 + 10px) 20px 24px;
+            text-align: center;
+        }
+
+        .id-name {
+            margin: 0 0 4px;
+            font-size: 22px;
+            font-weight: 700;
+            text-transform: uppercase;
+            overflow-wrap: anywhere;
+        }
+
+        .id-number {
+            margin: 0 0 20px;
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--primary-color);
+            letter-spacing: 1px;
+        }
+
+        .id-details {
+            display: flex;
+            border-top: 1px solid var(--divider);
+            padding-top: 20px;
+            text-align: left;
+        }
+
+        .id-detail-item {
+            flex: 1;
+            min-width: 0;               /* lets long values wrap instead of overflowing */
+            padding: 0 10px;
+        }
+        .id-detail-item + .id-detail-item {
+            border-left: 1px solid var(--divider);
+        }
+
+        .id-detail-label {
+            margin-bottom: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .id-detail-value {
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 1.2;
+            color: var(--text-main);
+            overflow-wrap: anywhere;
+        }
+
+        /* Action Card */
+        .action-card {
+            background: var(--surface-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-1);
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            text-decoration: none;
+            color: var(--text-main);
+        }
+        .action-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--primary-light);
+            color: var(--primary-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 16px;
+        }
+        .action-text { flex: 1; }
+        .action-title { font-size: 15px; font-weight: 500; margin-bottom: 2px; }
+        .action-subtitle { font-size: 13px; color: var(--text-muted); }
+
+        /* Grades - Stacked Cards */
+        .semester-block { margin-bottom: 16px; }
+        .semester-header { 
+            background-color: var(--primary-color); 
+            color: white; 
+            padding: 12px 16px; 
+            font-weight: 500; 
+            font-size: 15px; 
+            border-radius: var(--radius) var(--radius) 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .semester-body { 
+            background: var(--surface-color); 
+            border-radius: 0 0 var(--radius) var(--radius); 
+            box-shadow: var(--shadow-1); 
+        }
+        
+        .grade-row {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--divider);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .grade-row:last-child { border-bottom: none; }
+        
+        .grade-row-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        .subject-code { font-weight: 500; font-size: 14px; color: var(--primary-dark); }
+        .subject-units { font-size: 12px; color: var(--text-muted); }
+        
+        .grade-row-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .subject-title { font-size: 13px; color: var(--text-main); flex: 1; padding-right: 10px; }
+        .grade-badge { 
+            padding: 4px 8px; 
+            border-radius: var(--radius); 
+            font-size: 12px; 
+            font-weight: 500; 
+            white-space: nowrap;
+        }
+
+        .status-passed { background: #C8E6C9; color: #2E7D32; }
+        .status-failed { background: #FFCDD2; color: #C62828; }
+        .status-inc { background: #B3E5FC; color: #0277BD; }
+        .status-ungraded { background: #E0E0E0; color: #424242; }
+        
+        .row-retake { border-left: 3px solid #C62828; }
+
+        /* Bottom Bar for Total Units */
+        .fixed-total { 
+            position: fixed;
+            bottom: 56px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 600px;
+            background: #455A64; 
+            color: #fff;
+            padding: 10px 16px; 
+            text-align: center; 
+            font-weight: 500; 
+            font-size: 14px; 
+            z-index: 99;
+            box-shadow: var(--shadow-1);
+            letter-spacing: 0.5px;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            max-width: 600px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--surface-color);
+            display: flex;
+            justify-content: space-around;
+            box-shadow: var(--shadow-2);
+            z-index: 100;
+            height: 56px;
+        }
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            padding: 8px 0;
+            text-decoration: none;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 500;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .nav-item.active { color: var(--primary-color); }
+        .nav-item .material-icons { font-size: 24px; }
+
+        /* Alerts */
+        .alert-info { padding: 16px; background-color: #E3F2FD; border-radius: var(--radius); color: #0D47A1; font-size: 14px; box-shadow: var(--shadow-1); margin-bottom: 16px; }
+        
+        .btn { padding: 12px 16px; border: none; border-radius: var(--radius); cursor: pointer; font-size: 14px; font-weight: 500; text-decoration: none; display: inline-block; text-align: center; width: 100%; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: var(--shadow-1); }
+        .btn-primary { background-color: var(--primary-color); color: white; }
     </style>
 </head>
 <body>
 
     <div class="page-container">
-        <!-- Header -->
-        <div class="header-area">
-            <div>
-                <h1>Student Portal</h1>
-                <div class="nav-links" style="margin-top: 10px;">
-                    <a href="index.php">My Account</a>
-                    <a href="index.php?section=grades">My Grades</a>
-                    <a href="index.php?section=plan">Course Plan</a>
-                </div>
-            </div>
-            
-            <form method="POST" action="../../auth/signout.php">
+        
+        <header class="app-bar">
+            <h1>Student Portal</h1>
+            <form method="POST" action="../../auth/signout.php" style="margin:0;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
                 <button type="submit" class="btn-signout">Sign Out</button>
             </form>
-        </div>
+        </header>
 
-        <!-- Main Content Card -->
-        <div class="content-card">
-            
-            <!-- Scrollable Content -->
-            <div class="scroll-area">
-                <?php if ($section === 'reset'): ?>
-                    
-                    <h2>Password Reset</h2>
-                    <p style="color: #666; margin-bottom: 20px;">If you've forgotten your password or would like it reset, submit a request below. An administrator will reset it for you.</p>
+        <main class="main-content">
+            <?php if ($section === 'reset'): ?>
+                
+                <div class="action-card" style="flex-direction: column; align-items: flex-start; padding: 24px;">
+                    <h2 style="margin-top: 0; font-weight: 500; font-size: 20px;">Password Reset</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-bottom: 20px;">If you've forgotten your password or would like it reset, submit a request below. An administrator will reset it for you.</p>
 
                     <?php
                     $hasPending = false;
@@ -359,190 +561,197 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
                     ?>
 
                     <?php if ($hasPending): ?>
-                        <div class="alert-info">
-                            <strong style="color: #856404;">You already have a pending password reset request.</strong>
+                        <div class="alert-info" style="width: 100%;">
+                            <strong>Notice:</strong> You already have a pending password reset request.
                         </div>
                     <?php else: ?>
-                        <form method="POST" action="index.php?section=reset&action=request_reset" style="margin-bottom: 30px;">
+                        <form method="POST" action="index.php?section=reset&action=request_reset" style="width: 100%;">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-                            <button type="submit" class="btn btn-primary">Request Password Reset</button>
-                            <a href="index.php" class="btn btn-secondary" style="margin-left: 10px;">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Request Reset</button>
                         </form>
                     <?php endif; ?>
+                </div>
 
-                    <h3>Your Recent Requests</h3>
-                    <?php if (empty($myResetRequests)): ?>
-                        <p style="color: #666;">No reset requests yet.</p>
-                    <?php else: ?>
-                        <table>
-                            <thead>
-                                <tr><th>ID</th><th>Status</th><th>Requested At</th><th>Resolved At</th></tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($myResetRequests as $r): ?>
-                                    <tr>
-                                        <td><?= htmlspecialchars($r['reset_request_id']) ?></td>
-                                        <td><?= $r['reset_request_status'] === 'pending' ? '<strong style="color: orange;">Pending</strong>' : '<strong style="color: green;">Done</strong>' ?></td>
-                                        <td><?= htmlspecialchars($r['reset_request_created_at']) ?></td>
-                                        <td><?= $r['reset_request_resolved_at'] ? htmlspecialchars($r['reset_request_resolved_at']) : '—' ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    <?php endif; ?>
+            <?php elseif ($section === 'plan'): ?>
+                
+                <h2 style="margin: 0; font-size: 20px; font-weight: 500;">Course Plan</h2>
+                <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px; margin-bottom: 16px;">Based on your standing as a <strong><?= htmlspecialchars($profile['student_year_level']) ?></strong>, these are the subjects you should enroll in for <strong><?= htmlspecialchars($nextSemesterName) ?></strong>.</p>
 
-                <?php elseif ($section === 'plan'): ?>
-                    <!-- COURSE PLAN VIEW -->
-                    <h2>Course Plan</h2>
-                    <p style="color: #666; margin-bottom: 20px;">Based on your standing as a <strong><?= htmlspecialchars($profile['student_year_level']) ?></strong>, these are the subjects you should enroll in for <strong><?= htmlspecialchars($nextSemesterName) ?></strong>.</p>
-
-                    <?php if (empty($profile['curriculum_id'])): ?>
-                        <p style="text-align: center; color: #666;">No curriculum is assigned.</p>
-                    <?php elseif (empty($subjectsToTake)): ?>
-                        <p style="text-align: center; color: #666;">No subjects available for the upcoming semester based on your current standing and passed prerequisites.</p>
-                    <?php else: ?>
-                        
-                        <div class="group-header">
+                <?php if (empty($profile['curriculum_id'])): ?>
+                    <div class="action-card" style="justify-content: center;">No curriculum assigned.</div>
+                <?php elseif (empty($subjectsToTake)): ?>
+                    <div class="action-card" style="justify-content: center;">No subjects available for the upcoming semester based on current standing and passed prerequisites.</div>
+                <?php else: ?>
+                    
+                    <div class="semester-block">
+                        <div class="semester-header">
                             <span>Subjects to Enroll</span>
-                            <span>Total Units: <?= $totalUnitsToEnroll ?> / <?= $nextSemesterMaxUnits ?></span>
+                            <span>Units: <?= $totalUnitsToEnroll ?> / <?= $nextSemesterMaxUnits ?></span>
                         </div>
-                        
-                        <table class="eos-table">
-                            <thead>
-                                <tr>
-                                    <th style="width: 15%;">Code</th>
-                                    <th style="width: 55%;">Descriptive Title</th>
-                                    <th style="width: 15%;">Units</th>
-                                    <th style="width: 15%;">Type</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($subjectsToTake as $sub): 
-                                    $rowClass = ($sub['type'] === 'Retake') ? 'row-retake' : '';
-                                ?>
-                                    <tr class="<?= $rowClass ?>">
-                                        <td><strong><?= htmlspecialchars($sub['code']) ?></strong></td>
-                                        <td><?= htmlspecialchars($sub['title']) ?></td>
-                                        <td><?= htmlspecialchars($sub['units']) ?></td>
-                                        <td><strong><?= htmlspecialchars($sub['type']) ?></strong></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                        
-                    <?php endif; ?>
-
-                <?php elseif ($section === 'grades'): ?>
-                    <!-- MY GRADES VIEW -->
-                    <h2>Evaluation of Studies</h2>
-                    <?php if (empty($profile['curriculum_id'])): ?>
-                        <div class="alert-info">
-                            <strong>Notice:</strong> You do not have an assigned curriculum yet. Please contact the administration.
-                        </div>
-                    <?php else: ?>
-                        <p style="color: #666; margin-bottom: 20px;">
-                            <strong>Curriculum:</strong> <?= htmlspecialchars($profile['curriculum_name']) ?>
-                        </p>
-
-                        <?php if (empty($groupedGrades)): ?>
-                            <p>No subjects found in your curriculum.</p>
-                        <?php else: ?>
-                            
-                            <?php 
-                            foreach ($groupedGrades as $groupName => $groupData): 
-                                $subjectsList = $groupData['subjects'];
+                        <div class="semester-body">
+                            <?php foreach ($subjectsToTake as $sub): 
+                                $rowClass = ($sub['type'] === 'Retake') ? 'row-retake' : '';
                             ?>
-                                <div class="group-header">
+                                <div class="grade-row <?= $rowClass ?>">
+                                    <div class="grade-row-top">
+                                        <span class="subject-code"><?= htmlspecialchars($sub['code']) ?></span>
+                                        <span class="subject-units"><?= htmlspecialchars($sub['units']) ?> Units</span>
+                                    </div>
+                                    <div class="grade-row-bottom">
+                                        <span class="subject-title"><?= htmlspecialchars($sub['title']) ?></span>
+                                        <span class="grade-badge <?= ($sub['type'] === 'Retake') ? 'status-failed' : 'status-ungraded' ?>">
+                                            <?= htmlspecialchars($sub['type']) ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    
+                <?php endif; ?>
+
+            <?php elseif ($section === 'grades'): ?>
+                
+                <h2 style="margin: 0; font-size: 20px; font-weight: 500;">Evaluation of Studies</h2>
+                <?php if (empty($profile['curriculum_id'])): ?>
+                    <div class="alert-info" style="margin-top: 16px;">
+                        <strong>Notice:</strong> You do not have an assigned curriculum yet. Please contact the administration.
+                    </div>
+                <?php else: ?>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px; margin-bottom: 16px;">
+                        <strong>Curriculum:</strong> <?= htmlspecialchars($profile['curriculum_name']) ?>
+                    </p>
+
+                    <?php if (empty($groupedGrades)): ?>
+                        <div class="action-card" style="justify-content: center;">No subjects found in your curriculum.</div>
+                    <?php else: ?>
+                        
+                        <?php 
+                        foreach ($groupedGrades as $groupName => $groupData): 
+                            $subjectsList = $groupData['subjects'];
+                        ?>
+                            <div class="semester-block">
+                                <div class="semester-header">
                                     <span><?= htmlspecialchars($groupName) ?></span>
                                 </div>
-                                <table class="eos-table">
-                                    <thead>
-                                        <tr>
-                                            <th style="width: 15%;">Code</th>
-                                            <th style="width: 45%;">Descriptive Title</th>
-                                            <th style="width: 10%;">Units</th>
-                                            <th style="width: 15%;">Grade</th>
-                                            <th style="width: 15%;">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($subjectsList as $g): 
-                                            $gradeDisplay = $g['grade'] ?? '';
-                                            $statusDisplay = 'Ungraded'; $statusClass = 'status-ungraded';
-                                            if ($gradeDisplay !== '') {
-                                                if (strtoupper($gradeDisplay) === 'INC') { $statusDisplay = 'Incomplete'; $statusClass = 'status-inc'; }
-                                                elseif ((float)$gradeDisplay <= 3.00) { $statusDisplay = 'Passed'; $statusClass = 'status-passed'; }
-                                                else { $statusDisplay = 'Failed'; $statusClass = 'status-failed'; }
+                                <div class="semester-body">
+                                    <?php foreach ($subjectsList as $g): 
+                                        $gradeDisplay = $g['grade'] ?? '';
+                                        $statusDisplay = 'Ungraded'; $statusClass = 'status-ungraded';
+                                        
+                                        if ($gradeDisplay !== '') {
+                                            if (strtoupper($gradeDisplay) === 'INC') { 
+                                                $statusDisplay = 'Incomplete'; $statusClass = 'status-inc'; 
+                                            } elseif ((float)$gradeDisplay <= 3.00) { 
+                                                $statusDisplay = 'Passed'; $statusClass = 'status-passed'; 
+                                            } else { 
+                                                $statusDisplay = 'Failed'; $statusClass = 'status-failed'; 
                                             }
-                                        ?>
-                                            <tr>
-                                                <td><strong><?= htmlspecialchars($g['subject_code']) ?></strong></td>
-                                                <td><?= htmlspecialchars($g['subject_title']) ?></td>
-                                                <td><?= htmlspecialchars($g['subject_units']) ?></td>
-                                                <td style="font-weight: bold; font-size: 15px;"><?= htmlspecialchars($gradeDisplay) ?></td>
-                                                <td class="<?= $statusClass ?>"><?= $statusDisplay ?></td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    <?php endif; ?>
-
-                <?php else: ?>
-                    <!-- ID-STYLE DASHBOARD VIEW -->
-                    <div class="profile-header">
-                        <div class="avatar">&#128100;</div>
-                        <div class="profile-info">
-                            <h2><?= htmlspecialchars($displayName) ?></h2>
-                            <p>Student Account</p>
-                        </div>
-                    </div>
-
-                    <div class="info-grid">
-                        <div class="info-group">
-                            <div class="info-label">Student ID</div>
-                            <div class="info-value" style="font-size: 18px; font-weight: bold; color: #007bff;">
-                                #<?= htmlspecialchars($profile['student_id'] ?? 'N/A') ?>
+                                        }
+                                    ?>
+                                        <div class="grade-row">
+                                            <div class="grade-row-top">
+                                                <span class="subject-code"><?= htmlspecialchars($g['subject_code']) ?></span>
+                                                <span class="subject-units"><?= htmlspecialchars($g['subject_units']) ?> Units</span>
+                                            </div>
+                                            <div class="grade-row-bottom">
+                                                <span class="subject-title"><?= htmlspecialchars($g['subject_title']) ?></span>
+                                                <span class="grade-badge <?= $statusClass ?>">
+                                                    <?= $gradeDisplay !== '' ? htmlspecialchars($gradeDisplay) . ' - ' : '' ?><?= $statusDisplay ?>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
                             </div>
-                        </div>
-                        <div class="info-group">
-                            <div class="info-label">Course</div>
-                            <div class="info-value"><?= htmlspecialchars($profile['student_course'] ?? 'N/A') ?></div>
-                        </div>
-                        <div class="info-group">
-                            <div class="info-label">Year Level</div>
-                            <div class="info-value"><?= htmlspecialchars($profile['student_year_level'] ?? 'N/A') ?></div>
-                        </div>
-                        <div class="info-group">
-                            <div class="info-label">Curriculum</div>
-                            <div class="info-value"><?= htmlspecialchars($profile['curriculum_name'] ?? 'None Assigned') ?></div>
-                        </div>
-                        <div class="info-group">
-                            <div class="info-label">Email Address</div>
-                            <div class="info-value"><?= htmlspecialchars($profile['user_email'] ?? '') ?></div>
-                        </div>
-                        <div class="info-group">
-                            <div class="info-label">Registered On</div>
-                            <div class="info-value"><?= htmlspecialchars(date('F j, Y', strtotime($profile['user_created_at'] ?? 'now'))) ?></div>
-                        </div>
-                    </div>
-
-                    <div class="footer-action">
-                        <a href="index.php?section=reset">Need a new password? Request a Reset</a>
-                    </div>
-
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
-            </div>
 
-            <!-- Fixed Bottom Bar for Total Units -->
-            <?php if ($section === 'grades' || $section === 'plan'): ?>
-                <div class="fixed-total">
-                    Total Units Taken: <?= $globalTakenUnits ?> / <?= $grandTotalUnits ?>
+            <?php else: ?>
+                <!-- ID CARD DASHBOARD VIEW -->
+
+                <?php
+                    // ID card view data
+                    $avatarUrl = !empty($profile['student_image'])
+                        ? $profile['student_image']
+                        : 'https://ui-avatars.com/api/?name=' . urlencode($displayName) . '&background=random&color=fff&size=128';
+
+                    $idDetails = [
+                        'Course'     => $profile['student_course']      ?? 'N/A',
+                        'Year Level' => $profile['student_year_level']  ?? 'N/A',
+                        'Curriculum' => $profile['curriculum_name']     ?? 'None',
+                    ];
+                ?>
+                <div class="id-card">
+                    <div class="id-card-header"></div>
+
+                    <div class="id-card-avatar">
+                        <img src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($displayName) ?>" width="128" height="128">
+                    </div>
+
+                    <div class="id-card-body">
+                        <h2 class="id-name"><?= htmlspecialchars($displayName) ?></h2>
+                        <p class="id-number"><?= htmlspecialchars($profile['student_school_id'] ?? 'N/A') ?></p>
+
+                        <div class="id-details">
+                            <?php foreach ($idDetails as $label => $value): ?>
+                                <div class="id-detail-item">
+                                    <div class="id-detail-label"><?= htmlspecialchars($label) ?></div>
+                                    <div class="id-detail-value"><?= htmlspecialchars($value) ?></div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
                 </div>
-            <?php endif; ?>
 
-        </div>
+                <div class="action-card">
+                    <div class="action-icon">
+                        <span class="material-icons">email</span>
+                    </div>
+                    <div class="action-text">
+                        <div class="action-title">Email Address</div>
+                        <div class="action-subtitle"><?= htmlspecialchars($profile['user_email'] ?? 'N/A') ?></div>
+                    </div>
+                </div>
+
+                <a href="index.php?section=reset" class="action-card">
+                    <div class="action-icon">
+                        <span class="material-icons" style="color: #F44336; background: #FFEBEE; padding: 8px; border-radius: 50%;">lock_reset</span>
+                    </div>
+                    <div class="action-text">
+                        <div class="action-title">Password Reset</div>
+                        <div class="action-subtitle">Request a new password from administration</div>
+                    </div>
+                    <span class="material-icons" style="color: #b0bec5;">chevron_right</span>
+                </a>
+
+            <?php endif; ?>
+        </main>
+
+        <!-- Fixed Bottom Bar for Total Units (Only on Grades/Plan) -->
+        <?php if ($section === 'grades' || $section === 'plan'): ?>
+            <div class="fixed-total">
+                Total Units Taken: <?= $globalTakenUnits ?> / <?= $grandTotalUnits ?>
+            </div>
+        <?php endif; ?>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <a href="index.php" class="nav-item <?= ($section === 'dashboard' || $section === 'reset') ? 'active' : '' ?>">
+                <span class="material-icons">account_circle</span>
+                <span>Account</span>
+            </a>
+            <a href="index.php?section=grades" class="nav-item <?= $section === 'grades' ? 'active' : '' ?>">
+                <span class="material-icons">library_books</span>
+                <span>Grades</span>
+            </a>
+            <a href="index.php?section=plan" class="nav-item <?= $section === 'plan' ? 'active' : '' ?>">
+                <span class="material-icons">event_note</span>
+                <span>Plan</span>
+            </a>
+        </nav>
+
     </div>
 
     <?php if (isset($_SESSION['alert'])): ?>
