@@ -30,7 +30,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$schoolId, $firstName, $middleName, $lastName, $course]);
             $studentId = (int) $pdo->lastInsertId();
 
-            $stmt = $pdo->prepare("INSERT INTO users (student_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'user', 0)");
+            $stmt = $pdo->prepare("INSERT INTO users (student_id, user_email, user_username, user_password, user_role, user_verified) VALUES (?, ?, ?, ?, 'student', 0)");
             $stmt->execute([$studentId, $email, $username, password_hash($password, PASSWORD_DEFAULT)]);
 
             $pdo->commit();

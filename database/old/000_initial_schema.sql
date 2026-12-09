@@ -103,3 +103,15 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
 ALTER TABLE users 
 ADD COLUMN faculty_id INT NULL AFTER student_id,
 ADD CONSTRAINT fk_users_faculty FOREIGN KEY (faculty_id) REFERENCES faculty(faculty_id) ON DELETE SET NULL;
+
+-- 1. Expand the ENUM to include all new roles (keeping 'user' temporarily)
+ALTER TABLE users 
+MODIFY COLUMN user_role ENUM('admin', 'manager', 'student', 'faculty', 'user') NOT NULL DEFAULT 'student';
+
+-- 2. Update existing 'user' records to 'student' by default
+-- (You can manually change specific users to 'faculty' afterward if needed)
+UPDATE users SET user_role = 'student' WHERE user_role = 'user';
+
+-- 3. Remove the old 'user' role and set the default to 'student'
+ALTER TABLE users 
+MODIFY COLUMN user_role ENUM('admin', 'manager', 'student', 'faculty') NOT NULL DEFAULT 'student';

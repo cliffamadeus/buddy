@@ -31,3 +31,5 @@ CREATE TABLE IF NOT EXISTS faculty_specializations (
     FOREIGN KEY (specialization_id) REFERENCES specializations(specialization_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+ALTER TABLE faculty ADD COLUMN faculty_image VARCHAR(255) NULL AFTER faculty_school_id;
+
