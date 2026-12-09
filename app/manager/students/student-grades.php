@@ -3,9 +3,22 @@ require '../../../config/config.php';
 requireRole('manager');
 requireCsrfToken();
 
-$studentId = (int) ($_GET['id'] ?? 0);
+// 1. Fetch ONLY students that have an assigned curriculum
+$stmt = $pdo->query("
+    SELECT s.student_id, s.student_first_name, s.student_middle_name, s.student_last_name, s.student_school_id 
+    FROM students s 
+    INNER JOIN curriculums c ON s.curriculum_id = c.curriculum_id
+    ORDER BY s.student_last_name, s.student_first_name
+");
+$allStudents = $stmt->fetchAll();
 
-// Fetch student and curriculum
+// 2. Get the selected student ID (default to the first one if none provided)
+$studentId = (int) ($_GET['id'] ?? 0);
+if ($studentId === 0 && !empty($allStudents)) {
+    $studentId = $allStudents[0]['student_id'];
+}
+
+// Fetch selected student and curriculum
 $stmt = $pdo->prepare("
     SELECT s.*, c.curriculum_name 
     FROM students s 
@@ -15,14 +28,14 @@ $stmt = $pdo->prepare("
 $stmt->execute([$studentId]);
 $student = $stmt->fetch();
 
-if (!$student || !$student['curriculum_id']) {
-    $_SESSION['alert'] = 'Student not found or has no assigned curriculum.';
-    header('Location: students.php');
+if (!$student && $studentId !== 0) {
+    $_SESSION['alert'] = 'Student not found.';
+    header('Location: student-grades.php');
     exit;
 }
 
 // Handle Grade Submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $student && $student['curriculum_id']) {
     $grades = $_POST['grades'] ?? [];
     
     try {
@@ -65,21 +78,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch Curriculum Subjects
-$stmt = $pdo->prepare("
-    SELECT cs.year_level, cs.semester, sub.subject_id, sub.subject_code, sub.subject_title, sub.subject_units
-    FROM curriculum_subjects cs
-    JOIN subjects sub ON cs.subject_id = sub.subject_id
-    WHERE cs.curriculum_id = ?
-    ORDER BY cs.year_level, cs.semester, sub.subject_code
-");
-$stmt->execute([$student['curriculum_id']]);
-$subjects = $stmt->fetchAll();
+// Fetch Curriculum Subjects (if student has one)
+$subjects = [];
+$existingGrades = [];
+if ($student && $student['curriculum_id']) {
+    $stmt = $pdo->prepare("
+        SELECT cs.year_level, cs.semester, sub.subject_id, sub.subject_code, sub.subject_title, sub.subject_units
+        FROM curriculum_subjects cs
+        JOIN subjects sub ON cs.subject_id = sub.subject_id
+        WHERE cs.curriculum_id = ?
+        ORDER BY cs.year_level, cs.semester, sub.subject_code
+    ");
+    $stmt->execute([$student['curriculum_id']]);
+    $subjects = $stmt->fetchAll();
 
-// Fetch existing grades
-$stmt = $pdo->prepare("SELECT subject_id, grade FROM student_grades WHERE student_id = ?");
-$stmt->execute([$studentId]);
-$existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    // Fetch existing grades
+    $stmt = $pdo->prepare("SELECT subject_id, grade FROM student_grades WHERE student_id = ?");
+    $stmt->execute([$studentId]);
+    $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+}
 ?>
 
 <!DOCTYPE html>
@@ -91,6 +108,36 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     <style>
         body { margin-bottom: 100px; /* Space for FAB */ }
         
+        /* Top Bar Layout */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .student-search-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .student-search-container input {
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 250px;
+        }
+        .student-search-container button {
+            padding: 8px 12px;
+            font-size: 14px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+
+        /* Table Styling */
         .eos-table { 
             width: 100%; 
             border-collapse: collapse; 
@@ -125,16 +172,6 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         .status-failed { color: red; font-weight: bold; }
         .status-inc { color: blue; font-weight: bold; }
         .status-ungraded { color: #666; font-style: italic; }
-
-        .search-wrapper { margin-bottom: 15px; }
-        .search-wrapper input {
-            width: 100%;
-            max-width: 400px;
-            padding: 10px;
-            font-size: 16px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-        }
 
         /* FAB Button */
         .fab {
@@ -187,29 +224,46 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     </style>
 </head>
 <body>
-    <h1>Manage Grades</h1>
-    <nav>
-        <a href="index.php">Students List</a>
-    </nav>
-    <hr>
-
-    <h2>Student: <?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?></h2>
-    <p><strong>Curriculum:</strong> <?= htmlspecialchars($student['curriculum_name']) ?></p>
     
-    <p style="color: #666; font-size: 0.9em;">
-        <em>Tip: Type a grade and use the Arrow Keys or Enter/Tab to navigate. Press <strong>Ctrl+S</strong> (or Cmd+S) to save. Press <strong>Enter</strong> while the modal is open to confirm.</em>
-    </p>
-
-    <div class="search-wrapper">
-        <input type="text" id="tableSearch" placeholder="Search subject code or title..." onkeyup="filterTable()">
+    <!-- Top Bar with Navigation and Search -->
+    <div class="top-bar">
+        <div class="nav-links">
+            <a href="index.php">Dashboard</a>
+            <a href="students.php">Students List</a>
+        </div>
+        
+        <div class="student-search-container">
+            <input type="search" list="studentList" id="studentSearchInput" placeholder="Search student by ID or Name..." onchange="goToStudent(this.value)">
+            <datalist id="studentList">
+                <?php foreach ($allStudents as $s): ?>
+                    <option value="<?= htmlspecialchars($s['student_school_id'] . ' - ' . $s['student_last_name'] . ', ' . $s['student_first_name']) ?>" data-id="<?= $s['student_id'] ?>"></option>
+                <?php endforeach; ?>
+            </datalist>
+            <button onclick="goToSelectedStudent()">Go</button>
+        </div>
     </div>
 
-    <form method="POST" id="gradeForm">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-        
-        <?php if (empty($subjects)): ?>
-            <p>No subjects found in this curriculum.</p>
-        <?php else: ?>
+    <hr>
+
+    <?php if ($student && $student['curriculum_id']): ?>
+        <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+
+            <h2 style="margin: 0;">
+                Student: <?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?>
+            </h2>
+
+            <p style="margin: 0;">
+                <strong>Curriculum:</strong> <?= htmlspecialchars($student['curriculum_name']) ?>
+            </p>
+
+            <p style="margin: 0; color: #666; font-size: 0.9em;">
+                <em>Tip: Type a grade and use the Arrow Keys or Enter/Tab to navigate. Press <strong>Ctrl+S</strong> to save.</em>
+            </p>
+
+        </div>
+
+        <form method="POST" id="gradeForm">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
             
             <table class="eos-table" id="gradesTable">
                 <thead>
@@ -264,11 +318,13 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
                     <?php endforeach; ?>
                 </tbody>
             </table>
-        <?php endif; ?>
-    </form>
+        </form>
 
-    <!-- Floating Action Button -->
-    <button class="fab" onclick="openModal()">Save All Grades</button>
+        <!-- Floating Action Button -->
+        <button class="fab" onclick="openModal()">Save All Grades</button>
+    <?php else: ?>
+        <p style="color: red;">No students with an assigned curriculum found.</p>
+    <?php endif; ?>
 
     <!-- Confirmation Modal -->
     <div class="modal-overlay" id="confirmModal">
@@ -298,10 +354,27 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     </div>
 
     <script>
-        // --- CTRL+S / CMD+S SHORTCUT (OPEN MODAL) ---
+        // --- STUDENT SEARCH & REDIRECT LOGIC ---
+        function goToStudent(val) {
+            const options = document.getElementById('studentList').options;
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].value === val) {
+                    const studentId = options[i].getAttribute('data-id');
+                    window.location.href = `student-grades.php?id=${studentId}`;
+                    return;
+                }
+            }
+        }
+
+        function goToSelectedStudent() {
+            const val = document.getElementById('studentSearchInput').value;
+            goToStudent(val);
+        }
+
+        // --- CTRL+S SHORTCUT (OPEN MODAL) ---
         document.addEventListener('keydown', function(e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                e.preventDefault(); // Prevent browser "Save Page"
+                e.preventDefault(); 
                 openModal();        
             }
         });
@@ -310,9 +383,7 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         document.addEventListener('keydown', function(e) {
             const modal = document.getElementById('confirmModal');
             
-            // Check if modal is currently open
             if (modal.style.display === 'flex' && e.key === 'Enter') {
-                // Prevent trigger if user is somehow still focused inside a text input
                 if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
                     e.preventDefault();
                     submitForm();
@@ -320,29 +391,11 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
             }
         });
 
-        // --- CUSTOM SEARCH FILTER ---
-        function filterTable() {
-            const input = document.getElementById('tableSearch');
-            const filter = input.value.toUpperCase();
-            const rows = document.querySelectorAll('.subject-row');
-
-            rows.forEach(row => {
-                const text = row.textContent || row.innerText;
-                if (text.toUpperCase().indexOf(filter) > -1) {
-                    row.style.display = ''; 
-                } else {
-                    row.style.display = 'none'; 
-                }
-            });
-        }
-
         // --- SPREADSHEET NAVIGATION LOGIC (ARROW KEYS) ---
         document.addEventListener('keydown', function(e) {
             if (e.target.classList.contains('grade-input')) {
                 let currentInput = e.target;
-                let allInputs = Array.from(document.querySelectorAll('.grade-input')).filter(input => {
-                    return input.closest('tr').style.display !== 'none';
-                });
+                let allInputs = Array.from(document.querySelectorAll('.grade-input'));
                 
                 let currentIndex = allInputs.indexOf(currentInput);
                 let nextIndex = null;
@@ -402,7 +455,7 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         // --- MODAL LOGIC ---
         function openModal() {
             const reviewTbody = document.querySelector('#reviewTable tbody');
-            reviewTbody.innerHTML = ''; // Clear previous list
+            reviewTbody.innerHTML = ''; 
 
             const inputs = document.querySelectorAll('.grade-input');
             let hasGrades = false;
@@ -415,7 +468,6 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
                     const title = input.getAttribute('data-title');
                     const subjectId = input.getAttribute('data-subject-id');
                     
-                    // Get the live status text from the main table
                     const statusText = document.getElementById(`status-${subjectId}`).textContent.trim();
                     const statusClass = document.getElementById(`status-${subjectId}`).className.replace('status-cell', '').trim();
 
@@ -442,7 +494,6 @@ $existingGrades = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         }
 
         function submitForm() {
-            // Submits the main form
             document.getElementById('gradeForm').submit();
         }
     </script>
