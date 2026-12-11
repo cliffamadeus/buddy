@@ -161,7 +161,7 @@ if (isset($_SESSION['user_id'])) {
             display: block;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             padding: 20px;
             text-decoration: none;
             color: inherit;
@@ -206,7 +206,7 @@ if (isset($_SESSION['user_id'])) {
             font-size: .875rem;
             cursor: pointer;
             border: none;
-            border-radius: var(--radius);
+             
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
@@ -228,7 +228,7 @@ if (isset($_SESSION['user_id'])) {
         .panel {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 24px;
             margin-bottom: 24px;
@@ -251,7 +251,7 @@ if (isset($_SESSION['user_id'])) {
             display: flex;
             align-items: flex-start;
             gap: 10px;
-            border-radius: var(--radius);
+             
             padding: 12px 16px;
             font-size: .875rem;
             margin-bottom: 16px;
@@ -263,7 +263,7 @@ if (isset($_SESSION['user_id'])) {
         .table-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             overflow-x: auto;
         }
@@ -301,7 +301,7 @@ if (isset($_SESSION['user_id'])) {
             font-size: .6875rem;
             font-weight: 600;
             padding: 2px 8px;
-            border-radius: 999px;
+             
             text-transform: capitalize;
             white-space: nowrap;
         }
