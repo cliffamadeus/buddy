@@ -248,7 +248,7 @@ $statusClassFor = function ($status): string {
             --radius: 0;
         }
 
-        * { box-sizing: border-box; border-radius: 0; }
+        * { box-sizing: border-box;   }
 
         body {
             margin: 0;

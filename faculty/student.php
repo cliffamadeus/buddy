@@ -300,7 +300,7 @@ if ($student['curriculum_id']) {
         .nav-links a { text-decoration: none; color: #007bff; margin-right: 15px; font-weight: bold; }
         .nav-links a:hover { text-decoration: underline; }
 
-        .content-card { background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); flex-grow: 1; overflow-y: auto; position: relative; display: flex; flex-direction: column; }
+        .content-card { background: #fff; border: 1px solid #ccc;   padding: 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); flex-grow: 1; overflow-y: auto; position: relative; display: flex; flex-direction: column; }
         
         .tabs { display: flex; border-bottom: 2px solid #eee; margin-bottom: 25px; }
         .tab-btn { padding: 10px 20px; background: none; border: none; font-size: 16px; font-weight: bold; color: #666; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
@@ -313,17 +313,17 @@ if ($student['curriculum_id']) {
         /* Profile Header */
         .profile-header { border-bottom: 2px solid #8cc63f; padding-bottom: 20px; margin-bottom: 25px; display: flex; align-items: center; justify-content: space-between; }
         .profile-info-wrapper { display: flex; align-items: center; gap: 20px; }
-        .avatar { width: 80px; height: 80px; border-radius: 50%; background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 40px; border: 2px solid #ddd; color: #999; }
+        .avatar { width: 80px; height: 80px;   background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 40px; border: 2px solid #ddd; color: #999; }
         .profile-info h2 { margin: 0 0 5px 0; color: #1a1a1a; font-size: 22px; }
         .profile-info p { margin: 0; color: #666; font-size: 14px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
         
         .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
-        .info-group { padding: 15px; background: #f8f9fa; border: 1px solid #eee; border-radius: 6px; }
+        .info-group { padding: 15px; background: #f8f9fa; border: 1px solid #eee;   }
         .info-label { font-size: 12px; text-transform: uppercase; color: #888; font-weight: bold; margin-bottom: 4px; }
         .info-value { font-size: 15px; color: #333; font-weight: 500; }
 
         /* Buttons */
-        .btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
+        .btn { padding: 8px 12px; border: none;   cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
         .btn-primary { background-color: #007bff; color: white; }
         .btn-primary:hover { background-color: #0056b3; }
         .btn-secondary { background-color: #6c757d; color: white; }
@@ -336,20 +336,20 @@ if ($student['curriculum_id']) {
         /* Forms */
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; color: #555; }
-        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc;   box-sizing: border-box; font-size: 14px; }
         .form-row { display: flex; gap: 15px; }
         .form-row .form-group { flex: 1; }
         .action-bar { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; display: flex; gap: 10px; }
 
         /* Unified Table Styling */
-        .group-header { background-color: #8cc63f; color: white; padding: 10px 15px; font-weight: bold; font-size: 15px; border-radius: 4px; margin-top: 25px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .group-header { background-color: #8cc63f; color: white; padding: 10px 15px; font-weight: bold; font-size: 15px;   margin-top: 25px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
         .group-header:first-child { margin-top: 0; }
         
         .eos-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; table-layout: fixed; }
         .eos-table th, .eos-table td { border: 1px solid #eee; padding: 10px; text-align: center; vertical-align: middle; }
         .eos-table th { background-color: #f4f6f8; color: #333; font-weight: bold; }
         
-        .grade-input { width: 70px; padding: 6px; font-size: 15px; text-align: center; border: 2px solid #007bff; border-radius: 4px; font-weight: bold; }
+        .grade-input { width: 70px; padding: 6px; font-size: 15px; text-align: center; border: 2px solid #007bff;   font-weight: bold; }
         .grade-input:disabled { background-color: #f8f9fa; border-color: #ddd; color: #666; cursor: not-allowed; }
         .grade-input:focus { outline: none; border-color: #0056b3; background-color: #eef7ff; }
 
@@ -362,7 +362,7 @@ if ($student['curriculum_id']) {
         .row-retake td { color: #721c24; }
 
         /* Badges */
-        .badge { display: inline-block; padding: 3px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; border: 1px solid transparent; }
+        .badge { display: inline-block; padding: 3px 6px;   font-size: 11px; font-weight: bold; border: 1px solid transparent; }
         .badge-core { background: #fff3cd; color: #856404; border-color: #ffeeba; }
         .badge-major { background: #e3f2fd; color: #0056b3; border-color: #b8daff; }
         .badge-gen { background: #f0f0f0; color: #666; border-color: #ddd; }
@@ -371,13 +371,13 @@ if ($student['curriculum_id']) {
         .prereq-text { font-size: 11px; color: #666; margin-top: 4px; line-height: 1.2; }
 
         /* FAB */
-        .fab { position: fixed; bottom: 30px; right: 30px; background-color: #007bff; color: white; border: none; border-radius: 50px; padding: 15px 30px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; }
+        .fab { position: fixed; bottom: 30px; right: 30px; background-color: #007bff; color: white; border: none;   padding: 15px 30px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; }
         .fab:hover { background-color: #0056b3; }
         .fab.fab-disabled { background-color: #ccc; cursor: not-allowed; box-shadow: none; }
 
         /* Modal */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
-        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align: center;}
+        .modal-content { background: white; padding: 20px;   width: 90%; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align: center;}
         .modal-actions { display: flex; justify-content: center; gap: 10px; margin-top: 20px;}
         .modal-actions .btn { padding: 10px 20px; }
     </style>
@@ -556,7 +556,7 @@ if ($student['curriculum_id']) {
                     </div>
                 </div>
                 
-                <div class="alert-info" style="background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                <div class="alert-info" style="background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; padding: 15px;   margin-bottom: 20px;">
                     Warning: This will permanently delete the student (<strong><?= htmlspecialchars($student['student_first_name'] . ' ' . $student['student_last_name']) ?></strong>) and their linked user account.
                 </div>
 

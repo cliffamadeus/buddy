@@ -124,7 +124,7 @@ if ($student && $student['curriculum_id']) {
             padding: 8px 12px;
             font-size: 14px;
             border: 1px solid #ccc;
-            border-radius: 4px;
+             
             width: 250px;
         }
         .student-search-container button {
@@ -134,7 +134,7 @@ if ($student && $student['curriculum_id']) {
             background: #007bff;
             color: white;
             border: none;
-            border-radius: 4px;
+             
         }
 
         /* Table Styling */
@@ -162,7 +162,7 @@ if ($student && $student['curriculum_id']) {
             font-size: 16px; 
             text-align: center; 
             border: 2px solid #007bff; 
-            border-radius: 4px;
+             
             font-weight: bold;
             box-sizing: border-box;
         }
@@ -181,7 +181,7 @@ if ($student && $student['curriculum_id']) {
             background-color: #007bff;
             color: white;
             border: none;
-            border-radius: 50px;
+             
             padding: 15px 30px;
             font-size: 18px;
             font-weight: bold;
@@ -205,7 +205,7 @@ if ($student && $student['curriculum_id']) {
         .modal-content {
             background: white;
             padding: 20px;
-            border-radius: 8px;
+             
             width: 90%;
             max-width: 600px;
             max-height: 80vh;
@@ -218,7 +218,7 @@ if ($student && $student['curriculum_id']) {
         .modal-table th { background: #f4f4f4; }
         
         .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
-        .btn { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn { padding: 10px 15px; border: none;   cursor: pointer; font-size: 14px; }
         .btn-secondary { background: #ccc; color: #333; }
         .btn-primary { background: #28a745; color: white; }
     </style>

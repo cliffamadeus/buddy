@@ -167,7 +167,7 @@ $summerSemester = 'Summer';
         }
 
         .app-bar a:hover { text-decoration: underline; }
-        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px;   }
 
         .app-bar .material-icons { font-size: 20px; }
 
@@ -194,7 +194,7 @@ $summerSemester = 'Summer';
             font-size: .875rem;
             cursor: pointer;
             border: none;
-            border-radius: var(--radius);
+             
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
@@ -217,7 +217,7 @@ $summerSemester = 'Summer';
             height: 28px;
             border: none;
             background: transparent;
-            border-radius: 50%;
+             
             cursor: pointer;
             color: var(--muted);
             transition: background .15s ease, color .15s ease;
@@ -232,7 +232,7 @@ $summerSemester = 'Summer';
         .left-panel {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 20px;
             position: sticky;
@@ -267,7 +267,7 @@ $summerSemester = 'Summer';
             font-size: .875rem;
             padding: 8px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }
@@ -283,7 +283,7 @@ $summerSemester = 'Summer';
             max-height: 360px;
             overflow-y: auto;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             margin-bottom: 14px;
         }
@@ -363,7 +363,7 @@ $summerSemester = 'Summer';
         .semester-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             overflow: hidden;
         }
@@ -389,7 +389,7 @@ $summerSemester = 'Summer';
             color: var(--primary);
             background: #e7f1ff;
             padding: 2px 8px;
-            border-radius: 999px;
+             
             text-transform: none;
             letter-spacing: 0;
         }
@@ -448,7 +448,7 @@ $summerSemester = 'Summer';
         .empty-state {
             background: var(--surface);
             border: 1px dashed var(--border);
-            border-radius: var(--radius);
+             
             padding: 48px 24px;
             text-align: center;
             color: var(--muted);
