@@ -75,153 +75,434 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Faculty Management</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
     <style>
-        /* Fit to one screen */
-        html, body { height: 100%; margin: 0; overflow: hidden; font-family: sans-serif; background-color: #f4f6f8; }
-        .page-container { display: flex; flex-direction: column; height: 100vh; padding: 20px; box-sizing: border-box; max-width: 1200px; margin: 0 auto; }
-        
-        /* Static Header & Top Bar */
-        .header-area { flex-shrink: 0; margin-bottom: 15px; }
-        h1 { margin: 0 0 10px 0; font-size: 24px; color: #333; }
-        nav { margin-bottom: 15px; font-size: 14px; }
-        nav a { text-decoration: none; color: #007bff; }
-        nav a:hover { text-decoration: underline; }
+        :root {
+            --bg: #f5f5f5;
+            --surface: #ffffff;
+            --text: #212121;
+            --muted: #757575;
+            --primary: #1976d2;
+            --border: #e0e0e0;
+            --shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+            --radius: 8px;
+        }
 
-        .top-actions { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 15px; border: 1px solid #ccc; border-radius: 6px; }
-        
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        .app-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .app-bar h1 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .app-bar a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--primary);
+            text-decoration: none;
+            font-size: .875rem;
+        }
+
+        .app-bar a:hover { text-decoration: underline; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
+        .app-bar .material-icons { font-size: 20px; }
+
+        main {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 24px 20px 48px;
+        }
+
         /* Buttons */
-        .btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
-        .btn-primary { background-color: #007bff; color: white; }
-        .btn-primary:hover { background-color: #0056b3; }
-        .btn-secondary { background-color: #6c757d; color: white; }
-        .btn-secondary:hover { background-color: #5a6268; }
-        .btn-danger { background-color: #dc3545; color: white; }
-        .btn-danger:hover { background-color: #c82333; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font: inherit;
+            font-size: .875rem;
+            cursor: pointer;
+            border: none;
+            border-radius: var(--radius);
+            padding: 8px 16px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            transition: opacity .15s ease;
+        }
 
-        .search-input { padding: 8px 12px; width: 300px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .btn:hover { opacity: .9; }
+        .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-        /* Scrollable Table Container */
-        .table-container { flex-grow: 1; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 6px; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { padding: 10px 15px; text-align: left; border-bottom: 1px solid #eee; }
-        th { background-color: #8cc63f; color: white; position: sticky; top: 0; z-index: 10; font-weight: bold; }
-        tr:hover { background-color: #f9f9f9; }
+        .btn.secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
 
-        /* Avatar Styling */
-        .avatar-cell { display: flex; align-items: center; gap: 10px; }
-        .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid #ddd; background: #eee; }
-        .avatar-placeholder { width: 32px; height: 32px; border-radius: 50%; background: #e9ecef; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #999; border: 1px solid #ddd; }
+        .btn.small {
+            padding: 5px 10px;
+            font-size: .8125rem;
+        }
 
-        /* Form Layout */
-        .form-card { background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 6px; overflow-y: auto; flex-grow: 1; }
-        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; color: #555; }
-        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
-        
-        .action-bar { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; }
+        .btn .material-icons { font-size: 18px; }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .toolbar .spacer { flex: 1; }
+
+        .search-wrap {
+            position: relative;
+            flex: 1 1 260px;
+            max-width: 360px;
+        }
+
+        .search-wrap .material-icons {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: var(--muted);
+            pointer-events: none;
+        }
+
+        .search-wrap input {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 9px 12px 9px 38px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .search-wrap input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .results-count {
+            font-size: .875rem;
+            color: var(--muted);
+            margin: 0 0 12px;
+        }
+
+        /* Table card */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .875rem;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 12px 16px;
+            font-weight: 500;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        tbody td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background: #fafafa; }
+
+        tbody td a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        tbody td a:hover { text-decoration: underline; }
+
+        .empty-row td {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--muted);
+        }
+
+        /* Avatar */
+        .avatar-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .avatar,
+        .avatar-placeholder {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .avatar {
+            object-fit: cover;
+            border: 1px solid var(--border);
+            background: var(--bg);
+        }
+
+        .avatar-placeholder {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg);
+            color: var(--muted);
+            border: 1px solid var(--border);
+        }
+
+        .avatar-placeholder .material-icons { font-size: 20px; }
+
+        .cell-code { font-weight: 600; white-space: nowrap; }
+
+        /* Form */
+        .form-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            max-width: 960px;
+        }
+
+        .form-card h2 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-card h3 {
+            font-size: .8125rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin: 0 0 12px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+        }
+
+        .field { margin-bottom: 16px; }
+
+        .field label {
+            display: block;
+            font-size: .875rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+
+        .field input[type="text"],
+        .field input[type="email"],
+        .field input[type="password"],
+        .field select {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .field input:focus,
+        .field select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .field .hint {
+            font-size: .8125rem;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: .875rem;
+            margin-top: 8px;
+        }
+
+        .form-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .form-actions a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: .875rem;
+        }
+
+        .form-actions a:hover { text-decoration: underline; }
+
+        @media (max-width: 640px) {
+            .toolbar .spacer { display: none; }
+            .search-wrap { max-width: none; }
+        }
     </style>
 </head>
 <body>
 
-    <div class="page-container">
-        <!-- Header Area -->
-        <div class="header-area">
-            <h1>Faculty Management</h1>
-            <nav><a href="../index.php">&larr; Back to Dashboard</a></nav>
+    <header class="app-bar">
+        <h1>
+            <span class="material-icons" aria-hidden="true">groups</span>
+            <?= $action === 'create' ? 'Add Faculty' : 'Faculty' ?>
+        </h1>
+        <a href="../index.php">
+            <span class="material-icons" aria-hidden="true">arrow_back</span>
+            Manager Dashboard
+        </a>
+    </header>
 
-            <?php if ($action === 'create'): ?>
-                <h2 style="margin-top: 0;">Add Faculty</h2>
-            <?php else: ?>
-                <div class="top-actions">
-                    <div>
-                        <a href="index.php?action=create" class="btn btn-primary">Add Faculty</a>
-                        <a href="import-faculty.php" class="btn btn-secondary" style="margin-left: 10px;">Import via CSV</a>
-                    </div>
-                    <input type="text" id="facultySearch" class="search-input" placeholder="Search ID, Name, or Department..." onkeyup="filterFaculties()">
-                </div>
-            <?php endif; ?>
-        </div>
-
-        <!-- Content Area -->
+    <main>
         <?php if ($action === 'create'): ?>
-            
             <div class="form-card">
+                <h2>
+                    <span class="material-icons" aria-hidden="true">person_add</span>
+                    Add Faculty
+                </h2>
+
                 <form method="POST">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-                    
+
                     <div class="form-grid">
-                        <!-- Left Column -->
                         <div>
-                            <h3 style="font-size: 16px; border-bottom: 2px solid #eee; padding-bottom: 5px; margin-bottom: 15px;">Faculty Details</h3>
-                            <div class="form-group">
-                                <label>School ID</label>
-                                <input type="text" class="form-control" name="faculty_school_id" placeholder="e.g. FAC-2023-001" required>
+                            <h3>Faculty Details</h3>
+                            <div class="field">
+                                <label for="faculty_school_id">School ID</label>
+                                <input type="text" id="faculty_school_id" name="faculty_school_id" placeholder="e.g. FAC-2023-001" required>
                             </div>
-                            <div class="form-group">
-                                <label>First Name</label>
-                                <input type="text" class="form-control" name="faculty_first_name" required>
+                            <div class="field">
+                                <label for="faculty_first_name">First Name</label>
+                                <input type="text" id="faculty_first_name" name="faculty_first_name" required>
                             </div>
-                            <div class="form-group">
-                                <label>Last Name</label>
-                                <input type="text" class="form-control" name="faculty_last_name" required>
+                            <div class="field">
+                                <label for="faculty_last_name">Last Name</label>
+                                <input type="text" id="faculty_last_name" name="faculty_last_name" required>
                             </div>
-                            <div class="form-group">
-                                <label>Department</label>
-                                <input type="text" class="form-control" name="faculty_department" required>
+                            <div class="field">
+                                <label for="faculty_department">Department</label>
+                                <input type="text" id="faculty_department" name="faculty_department" required>
                             </div>
-                            <div class="form-group">
-                                <label>Status</label>
-                                <select name="faculty_status" class="form-control" required>
+                            <div class="field">
+                                <label for="faculty_status">Status</label>
+                                <select id="faculty_status" name="faculty_status" required>
                                     <option value="regular" selected>Regular</option>
                                     <option value="contract of service">Contract of Service</option>
                                 </select>
                             </div>
-                            <div class="form-group">
-                                <label>School Year</label>
-                                <input type="text" class="form-control" name="faculty_school_year" value="2026-2027" required>
+                            <div class="field">
+                                <label for="faculty_school_year">School Year</label>
+                                <input type="text" id="faculty_school_year" name="faculty_school_year" value="2026-2027" required>
                             </div>
-                            <div class="form-group">
-                                <label>Specializations (Hold Ctrl/Cmd to select multiple)</label>
-                                <select name="specializations[]" multiple size="5" class="form-control" required>
+                            <div class="field">
+                                <label for="specializations">Specializations</label>
+                                <select id="specializations" name="specializations[]" multiple size="5" required>
                                     <?php foreach ($specializations as $spec): ?>
                                         <option value="<?= $spec['specialization_id'] ?>"><?= htmlspecialchars($spec['specialization_name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
+                                <p class="hint">Hold Ctrl (Cmd on Mac) to select multiple.</p>
                             </div>
                         </div>
 
-                        <!-- Right Column -->
                         <div>
-                            <h3 style="font-size: 16px; border-bottom: 2px solid #eee; padding-bottom: 5px; margin-bottom: 15px;">Login Account</h3>
-                            <div class="form-group">
-                                <label>Email</label>
-                                <input type="email" class="form-control" name="user_email" required>
+                            <h3>Login Account</h3>
+                            <div class="field">
+                                <label for="user_email">Email</label>
+                                <input type="email" id="user_email" name="user_email" required>
                             </div>
-                            <div class="form-group">
-                                <label>Username</label>
-                                <input type="text" class="form-control" name="user_username" required>
+                            <div class="field">
+                                <label for="user_username">Username</label>
+                                <input type="text" id="user_username" name="user_username" required>
                             </div>
-                            <div class="form-group">
-                                <label>Password</label>
-                                <input type="password" class="form-control" name="user_password" id="user_password" required>
-                                <label style="margin-top: 8px; font-weight: normal; font-size: 13px;">
-                                    <input type="checkbox" id="toggle_default_password" onclick="toggleDefaultPassword()"> 
+                            <div class="field">
+                                <label for="user_password">Password</label>
+                                <input type="password" id="user_password" name="user_password" required>
+                                <label class="checkbox">
+                                    <input type="checkbox" id="toggle_default_password" onclick="toggleDefaultPassword()">
                                     Use default password (password123)
                                 </label>
                             </div>
                         </div>
                     </div>
 
-                    <div class="action-bar">
-                        <button type="submit" class="btn btn-primary">Save Faculty</button>
-                        <a href="index.php" class="btn btn-secondary" style="margin-left: 10px;">Cancel</a>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">
+                            <span class="material-icons" aria-hidden="true">save</span>
+                            Save Faculty
+                        </button>
+                        <a href="index.php">Cancel</a>
                     </div>
                 </form>
             </div>
@@ -236,8 +517,25 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             </script>
 
         <?php else: ?>
-            
-            <div class="table-container">
+            <div class="toolbar">
+                <a class="btn" href="index.php?action=create">
+                    <span class="material-icons" aria-hidden="true">person_add</span>
+                    Add Faculty
+                </a>
+                <a class="btn secondary" href="import-faculty.php">
+                    <span class="material-icons" aria-hidden="true">upload_file</span>
+                    Import CSV
+                </a>
+                <div class="spacer"></div>
+                <div class="search-wrap">
+                    <span class="material-icons" aria-hidden="true">search</span>
+                    <input type="text" id="facultySearch" placeholder="Search ID, name, or department..." oninput="filterFaculties()">
+                </div>
+            </div>
+
+            <p class="results-count" id="resultCount"></p>
+
+            <div class="card">
                 <table>
                     <thead>
                         <tr>
@@ -249,16 +547,16 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                             <th>Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="facultyBody">
                         <?php foreach ($faculties as $faculty): ?>
                             <tr class="faculty-row">
-                                <td><strong><?= htmlspecialchars($faculty['faculty_school_id']) ?></strong></td>
+                                <td class="cell-code"><?= htmlspecialchars($faculty['faculty_school_id']) ?></td>
                                 <td>
                                     <div class="avatar-cell">
                                         <?php if (!empty($faculty['faculty_image'])): ?>
-                                            <img src="<?= htmlspecialchars($faculty['faculty_image']) ?>" alt="Avatar" class="avatar">
+                                            <img src="<?= htmlspecialchars($faculty['faculty_image']) ?>" alt="" class="avatar">
                                         <?php else: ?>
-                                            <div class="avatar-placeholder">&#128100;</div>
+                                            <span class="avatar-placeholder material-icons" aria-hidden="true">person</span>
                                         <?php endif; ?>
                                         <span><?= htmlspecialchars($faculty['faculty_first_name'] . ' ' . $faculty['faculty_last_name']) ?></span>
                                     </div>
@@ -267,36 +565,49 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <td><?= htmlspecialchars(ucwords($faculty['faculty_status'])) ?></td>
                                 <td><?= htmlspecialchars($faculty['faculty_school_year']) ?></td>
                                 <td style="white-space: nowrap;">
-                                    <a href="view.php?id=<?= $faculty['faculty_id'] ?>" class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;">View / Edit</a>
+                                    <a href="view.php?id=<?= $faculty['faculty_id'] ?>" class="btn secondary small">
+                                        <span class="material-icons" aria-hidden="true">visibility</span>
+                                        View / Edit
+                                    </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
+                        <tr class="empty-row" id="emptyRow" style="display: none;">
+                            <td colspan="6">No faculty match the current search.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
 
             <script>
+                const rows = Array.from(document.querySelectorAll('.faculty-row'));
+                const emptyRow = document.getElementById('emptyRow');
+                const searchInput = document.getElementById('facultySearch');
+                const resultCount = document.getElementById('resultCount');
+
                 function filterFaculties() {
-                    const input = document.getElementById('facultySearch');
-                    const filter = input.value.toUpperCase();
-                    const rows = document.querySelectorAll('.faculty-row');
+                    const filter = searchInput.value.trim().toUpperCase();
+                    let shown = 0;
 
                     rows.forEach(row => {
-                        const text = row.textContent || row.innerText;
-                        if (text.toUpperCase().indexOf(filter) > -1) {
-                            row.style.display = ''; 
-                        } else {
-                            row.style.display = 'none'; 
-                        }
+                        const text = (row.textContent || row.innerText).toUpperCase();
+                        const matches = filter === '' || text.indexOf(filter) > -1;
+                        row.style.display = matches ? '' : 'none';
+                        if (matches) shown++;
                     });
+
+                    emptyRow.style.display = shown === 0 ? '' : 'none';
+                    resultCount.textContent = `Showing ${shown} of ${rows.length} faculty`;
                 }
+
+                filterFaculties();
             </script>
         <?php endif; ?>
-    </div>
 
-    <?php if (isset($_SESSION['alert'])): ?>
-        <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
-        <?php unset($_SESSION['alert']); ?>
-    <?php endif; ?>
+        <?php if (isset($_SESSION['alert'])): ?>
+            <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
+            <?php unset($_SESSION['alert']); ?>
+        <?php endif; ?>
+    </main>
 </body>
 </html>
