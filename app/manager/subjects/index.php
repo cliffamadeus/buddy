@@ -140,6 +140,38 @@ if ($action === 'delete' && $subjectId > 0) {
     header('Location: index.php');
     exit;
 }
+
+// LIST VIEW DATA
+// Prerequisites and rules are loaded once (instead of two queries per row),
+// and subjects get their default order: IT subjects first, then by code.
+$prereqsBySubject = [];
+$ruleBySubject = [];
+$maxVisiblePrereqs = 3; // chips shown before "+N more"
+
+if ($action !== 'create' && $action !== 'update') {
+    $stmt = $pdo->query("
+        SELECT sp.subject_id, s.subject_code, s.subject_title
+        FROM subject_prerequisites sp
+        JOIN subjects s ON sp.prerequisite_subject_id = s.subject_id
+        ORDER BY s.subject_code ASC
+    ");
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $prereqsBySubject[$row['subject_id']][] = $row;
+    }
+
+    $stmt = $pdo->query("SELECT subject_id, rule_type, rule_value FROM subject_rules");
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if (!isset($ruleBySubject[$row['subject_id']])) {
+            $ruleBySubject[$row['subject_id']] = $row;
+        }
+    }
+
+    usort($subjects, function ($a, $b) {
+        $aIt = preg_match('/^IT/i', trim($a['subject_code'])) ? 1 : 0;
+        $bIt = preg_match('/^IT/i', trim($b['subject_code'])) ? 1 : 0;
+        return ($bIt <=> $aIt) ?: strnatcasecmp($a['subject_code'], $b['subject_code']);
+    });
+}
 ?>
 
 <!DOCTYPE html>
@@ -166,18 +198,47 @@ if ($action === 'delete' && $subjectId > 0) {
         .btn-secondary:hover { background-color: #5a6268; }
         .btn-danger { background-color: #dc3545; color: white; }
         .btn-danger:hover { background-color: #c82333; }
+        .btn-outline { background: #fff; color: #555; border: 1px solid #ccc; font-weight: 500; }
+        .btn-outline:hover { background: #f4f6f8; }
 
         .search-input { padding: 8px 12px; width: 300px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
 
+        /* Sort + filter bar */
+        .filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px 15px; margin-top: 10px; }
+        .filter-field label { display: block; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4px; color: #777; margin-bottom: 3px; }
+        .filter-select { padding: 7px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; background: #fff; min-width: 130px; }
+        .filter-select.active { border-color: #007bff; background: #eef5ff; }
+        .filter-meta { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #666; }
+
         .table-container { flex-grow: 1; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 6px; }
         table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { padding: 10px 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th, td { padding: 10px 15px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
         th { background-color: #8cc63f; color: white; position: sticky; top: 0; z-index: 10; font-weight: bold; }
         tr:hover { background-color: #f9f9f9; }
 
-        .prereq-list { margin: 0; padding-left: 15px; font-size: 12px; line-height: 1.4; }
-        .prereq-title { color: #666; display: block; }
-        .rule-badge { display: inline-block; background: #f8d7da; color: #721c24; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-top: 4px; border: 1px solid #f5c6cb; }
+        /* Subject type badges */
+        .type-badge { display: inline-block; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid transparent; }
+        .type-core  { background: #fff3cd; color: #856404; border-color: #ffeeba; }
+        .type-major { background: #e3f2fd; color: #0056b3; border-color: #b8daff; }
+        .type-gen   { background: #f0f0f0; color: #666; border-color: #ddd; }
+
+        /* Prerequisites & Rules: same two-row layout for every subject */
+        .req-cell { display: flex; flex-direction: column; gap: 8px; min-width: 260px; }
+        .req-row { display: flex; align-items: flex-start; gap: 10px; }
+        .req-label { flex: 0 0 62px; padding-top: 3px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #888; }
+        .req-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+        .req-none { padding-top: 2px; font-size: 12px; color: #aaa; font-style: italic; }
+
+        .chip-code { background: #e7f1ff; color: #0056b3; border: 1px solid #b8daff; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; cursor: help; white-space: nowrap; }
+        .chip-more { background: #fff; color: #007bff; border: 1px dashed #007bff; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .chip-more:hover { background: #eef5ff; }
+        .chip-extra { display: none; }
+        .req-chips.expanded .chip-extra { display: inline-block; }
+
+        .chip-rule { display: inline-block; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; white-space: nowrap; }
+        .chip-rule.majors { background: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+
+        .empty-row td { text-align: center; padding: 40px; color: #888; font-style: italic; }
 
         .form-card { background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 6px; overflow-y: auto; flex-grow: 1; }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -210,7 +271,60 @@ if ($action === 'delete' && $subjectId > 0) {
                         <a href="index.php?action=create" class="btn btn-primary">Add Subject</a>
                         <a href="import-subjects.php" class="btn btn-secondary" style="margin-left: 10px;">Import via CSV</a>
                     </div>
-                    <input type="text" id="subjectSearch" class="search-input" placeholder="Search code, title, or pre-req..." onkeyup="filterSubjects()">
+                    <input type="text" id="subjectSearch" class="search-input" placeholder="Search code, title, or pre-req..." autocomplete="off" oninput="applyView()">
+                </div>
+
+                <div class="filter-bar">
+                    <div class="filter-field">
+                        <label for="sortBy">Sort by</label>
+                        <select id="sortBy" class="filter-select" onchange="applyView()">
+                            <option value="it-first" selected>IT subjects first</option>
+                            <option value="code-asc">Code (A to Z)</option>
+                            <option value="code-desc">Code (Z to A)</option>
+                            <option value="title-asc">Title (A to Z)</option>
+                            <option value="units-asc">Units (low to high)</option>
+                            <option value="units-desc">Units (high to low)</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filterGroup">Subjects</label>
+                        <select id="filterGroup" class="filter-select" onchange="applyView()">
+                            <option value="all">All subjects</option>
+                            <option value="it">IT subjects only</option>
+                            <option value="other">Non-IT subjects</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filterType">Type</label>
+                        <select id="filterType" class="filter-select" onchange="applyView()">
+                            <option value="all">All types</option>
+                            <option value="core">Core</option>
+                            <option value="major">Major</option>
+                            <option value="general">General</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filterPrereq">Prerequisites</label>
+                        <select id="filterPrereq" class="filter-select" onchange="applyView()">
+                            <option value="all">Any</option>
+                            <option value="has">Has prerequisites</option>
+                            <option value="none">No prerequisites</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <label for="filterRule">Rule</label>
+                        <select id="filterRule" class="filter-select" onchange="applyView()">
+                            <option value="all">Any</option>
+                            <option value="none">No rule</option>
+                            <option value="3rd year standing">3rd Year Standing</option>
+                            <option value="4th year standing">4th Year Standing</option>
+                            <option value="major_requirement">All Majors Passed</option>
+                        </select>
+                    </div>
+                    <div class="filter-meta">
+                        <span id="resultCount"></span>
+                        <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 13px;" onclick="resetView()">Reset</button>
+                    </div>
                 </div>
             <?php endif; ?>
         </div>
@@ -422,58 +536,93 @@ if ($action === 'delete' && $subjectId > 0) {
                             <th>Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <?php foreach ($subjects as $subject): ?>
-                            <tr class="subject-row">
-                                <td><strong><?= htmlspecialchars($subject['subject_code']) ?></strong></td>
+                    <tbody id="subjectsBody">
+                        <?php foreach ($subjects as $subject):
+                            $code  = $subject['subject_code'];
+                            $isIt  = preg_match('/^IT/i', trim($code)) ? 1 : 0;
+                            $type  = $subject['subject_type'];
+                            $reqs  = $prereqsBySubject[$subject['subject_id']] ?? [];
+                            $rule  = $ruleBySubject[$subject['subject_id']] ?? null;
+
+                            // Rule label + filter key
+                            $ruleKey = 'none';
+                            $ruleLabel = '';
+                            if ($rule && $rule['rule_type'] !== 'none') {
+                                if ($rule['rule_type'] === 'year_standing') {
+                                    $ruleLabel = ucwords((string) $rule['rule_value']);
+                                    $ruleKey = strtolower((string) $rule['rule_value']);
+                                } else {
+                                    $ruleLabel = 'All Majors Passed';
+                                    $ruleKey = 'major_requirement';
+                                }
+                            }
+
+                            // Text used by the search box
+                            $searchParts = [$code, $subject['subject_title'], $type, $ruleLabel];
+                            foreach ($reqs as $r) {
+                                $searchParts[] = $r['subject_code'];
+                                $searchParts[] = $r['subject_title'];
+                            }
+                            $searchText = mb_strtolower(implode(' ', $searchParts));
+                        ?>
+                            <tr class="subject-row"
+                                data-code="<?= htmlspecialchars($code) ?>"
+                                data-title="<?= htmlspecialchars($subject['subject_title']) ?>"
+                                data-units="<?= (float) $subject['subject_units'] ?>"
+                                data-type="<?= htmlspecialchars($type) ?>"
+                                data-it="<?= $isIt ?>"
+                                data-prereq-count="<?= count($reqs) ?>"
+                                data-rule="<?= htmlspecialchars($ruleKey) ?>"
+                                data-search="<?= htmlspecialchars($searchText) ?>">
+                                <td><strong><?= htmlspecialchars($code) ?></strong></td>
                                 <td><?= htmlspecialchars($subject['subject_title']) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_lec_hours']) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_lab_hours']) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_units']) ?></td>
                                 <td>
-                                    <?php if ($subject['subject_type'] === 'core'): ?>
-                                        <span style="display: inline-block; background: #fff3cd; color: #856404; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid #ffeeba;">CORE</span>
-                                    <?php elseif ($subject['subject_type'] === 'major'): ?>
-                                        <span style="display: inline-block; background: #e3f2fd; color: #0056b3; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid #b8daff;">MAJOR</span>
+                                    <?php if ($type === 'core'): ?>
+                                        <span class="type-badge type-core">CORE</span>
+                                    <?php elseif ($type === 'major'): ?>
+                                        <span class="type-badge type-major">MAJOR</span>
                                     <?php else: ?>
-                                        <span style="display: inline-block; background: #f0f0f0; color: #666; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid #ddd;">GEN</span>
+                                        <span class="type-badge type-gen">GEN</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php
-                                    // 1. Specific Subjects
-                                    $stmtReq = $pdo->prepare("
-                                        SELECT s.subject_code, s.subject_title 
-                                        FROM subject_prerequisites sp
-                                        JOIN subjects s ON sp.prerequisite_subject_id = s.subject_id
-                                        WHERE sp.subject_id = ?
-                                    ");
-                                    $stmtReq->execute([$subject['subject_id']]);
-                                    $reqs = $stmtReq->fetchAll(PDO::FETCH_ASSOC);
-                                    
-                                    if (empty($reqs)) {
-                                        echo '<span style="color: #999; font-style: italic; font-size: 12px;">No specific subjects</span>';
-                                    } else {
-                                        echo '<ul class="prereq-list">';
-                                        foreach ($reqs as $req) {
-                                            echo '<li>';
-                                            echo '<strong>' . htmlspecialchars($req['subject_code']) . '</strong>';
-                                            echo '<span class="prereq-title">' . htmlspecialchars($req['subject_title']) . '</span>';
-                                            echo '</li>';
-                                        }
-                                        echo '</ul>';
-                                    }
+                                    <div class="req-cell">
 
-                                    // 2. Advanced Rule
-                                    $stmtRule = $pdo->prepare("SELECT rule_type, rule_value FROM subject_rules WHERE subject_id = ?");
-                                    $stmtRule->execute([$subject['subject_id']]);
-                                    $rule = $stmtRule->fetch();
-                                    
-                                    if ($rule && $rule['rule_type'] !== 'none') {
-                                        $label = $rule['rule_type'] === 'year_standing' ? ucwords($rule['rule_value']) : 'All Majors Passed';
-                                        echo '<div class="rule-badge">Requires: ' . htmlspecialchars($label) . '</div>';
-                                    }
-                                    ?>
+                                        <!-- Prerequisites: course codes as chips, title on hover -->
+                                        <div class="req-row">
+                                            <span class="req-label">Prereq</span>
+                                            <?php if (empty($reqs)): ?>
+                                                <span class="req-none">None</span>
+                                            <?php else: ?>
+                                                <div class="req-chips">
+                                                    <?php foreach ($reqs as $i => $req): ?>
+                                                        <span class="chip-code<?= $i >= $maxVisiblePrereqs ? ' chip-extra' : '' ?>"
+                                                              title="<?= htmlspecialchars($req['subject_code'] . ' - ' . $req['subject_title']) ?>">
+                                                            <?= htmlspecialchars($req['subject_code']) ?>
+                                                        </span>
+                                                    <?php endforeach; ?>
+                                                    <?php if (count($reqs) > $maxVisiblePrereqs): ?>
+                                                        <button type="button" class="chip-more" onclick="toggleChips(this)"
+                                                                data-more="+<?= count($reqs) - $maxVisiblePrereqs ?> more">+<?= count($reqs) - $maxVisiblePrereqs ?> more</button>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <!-- Rule -->
+                                        <div class="req-row">
+                                            <span class="req-label">Rule</span>
+                                            <?php if ($ruleKey === 'none'): ?>
+                                                <span class="req-none">None</span>
+                                            <?php else: ?>
+                                                <span class="chip-rule<?= $ruleKey === 'major_requirement' ? ' majors' : '' ?>"><?= htmlspecialchars($ruleLabel) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+
+                                    </div>
                                 </td>
                                 <td style="white-space: nowrap;">
                                     <a href="index.php?action=update&id=<?= $subject['subject_id'] ?>" class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;">Edit</a>
@@ -481,25 +630,92 @@ if ($action === 'delete' && $subjectId > 0) {
                                 </td>
                             </tr>
                         <?php endforeach; ?>
+                        <tr class="empty-row" id="emptyRow" style="display: none;">
+                            <td colspan="8">No subjects match the current search and filters.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
 
             <script>
-                function filterSubjects() {
-                    const input = document.getElementById('subjectSearch');
-                    const filter = input.value.toUpperCase();
-                    const rows = document.querySelectorAll('.subject-row');
+                const tbody = document.getElementById('subjectsBody');
+                const emptyRow = document.getElementById('emptyRow');
+                const allRows = Array.from(tbody.querySelectorAll('.subject-row'));
 
-                    rows.forEach(row => {
-                        const text = row.textContent || row.innerText;
-                        if (text.toUpperCase().indexOf(filter) > -1) {
-                            row.style.display = ''; 
-                        } else {
-                            row.style.display = 'none'; 
-                        }
-                    });
+                const controls = {
+                    search: document.getElementById('subjectSearch'),
+                    sort:   document.getElementById('sortBy'),
+                    group:  document.getElementById('filterGroup'),
+                    type:   document.getElementById('filterType'),
+                    prereq: document.getElementById('filterPrereq'),
+                    rule:   document.getElementById('filterRule')
+                };
+
+                function compareCode(a, b) {
+                    return a.dataset.code.localeCompare(b.dataset.code, undefined, { numeric: true, sensitivity: 'base' });
                 }
+
+                const sorters = {
+                    'it-first':   (a, b) => (Number(b.dataset.it) - Number(a.dataset.it)) || compareCode(a, b),
+                    'code-asc':   (a, b) => compareCode(a, b),
+                    'code-desc':  (a, b) => compareCode(b, a),
+                    'title-asc':  (a, b) => a.dataset.title.localeCompare(b.dataset.title, undefined, { sensitivity: 'base' }),
+                    'units-asc':  (a, b) => (Number(a.dataset.units) - Number(b.dataset.units)) || compareCode(a, b),
+                    'units-desc': (a, b) => (Number(b.dataset.units) - Number(a.dataset.units)) || compareCode(a, b)
+                };
+
+                function applyView() {
+                    const q      = controls.search.value.trim().toLowerCase();
+                    const group  = controls.group.value;
+                    const type   = controls.type.value;
+                    const prereq = controls.prereq.value;
+                    const rule   = controls.rule.value;
+
+                    // Highlight active filters
+                    [controls.group, controls.type, controls.prereq, controls.rule].forEach(sel => {
+                        sel.classList.toggle('active', sel.value !== 'all');
+                    });
+
+                    let shown = 0;
+
+                    allRows.sort(sorters[controls.sort.value]).forEach(row => {
+                        tbody.appendChild(row); // re-append in sorted order
+
+                        const d = row.dataset;
+                        const matches =
+                            (q === '' || d.search.includes(q)) &&
+                            (group === 'all' || (group === 'it' ? d.it === '1' : d.it === '0')) &&
+                            (type === 'all' || d.type === type) &&
+                            (prereq === 'all' || (prereq === 'none' ? d.prereqCount === '0' : d.prereqCount !== '0')) &&
+                            (rule === 'all' || d.rule === rule);
+
+                        row.style.display = matches ? '' : 'none';
+                        if (matches) shown++;
+                    });
+
+                    tbody.appendChild(emptyRow); // keep the empty message last
+                    emptyRow.style.display = shown === 0 ? '' : 'none';
+                    document.getElementById('resultCount').textContent = `Showing ${shown} of ${allRows.length}`;
+                }
+
+                function resetView() {
+                    controls.search.value = '';
+                    controls.sort.value = 'it-first';
+                    controls.group.value = 'all';
+                    controls.type.value = 'all';
+                    controls.prereq.value = 'all';
+                    controls.rule.value = 'all';
+                    applyView();
+                }
+
+                // "+N more" chip: expand / collapse the full prerequisite list
+                function toggleChips(btn) {
+                    const chips = btn.closest('.req-chips');
+                    const expanded = chips.classList.toggle('expanded');
+                    btn.textContent = expanded ? 'show less' : btn.dataset.more;
+                }
+
+                applyView();
             </script>
         <?php endif; ?>
     </div>
