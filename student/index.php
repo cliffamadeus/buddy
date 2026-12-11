@@ -305,7 +305,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
             color: white; 
             border: 1px solid rgba(255,255,255,0.5); 
             padding: 6px 12px; 
-            border-radius: var(--radius); 
+              
             cursor: pointer; 
             font-weight: 500; 
             font-size: 13px; 
@@ -329,7 +329,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
             --id-avatar-border: 4px;
 
             background: var(--surface-color);
-            border-radius: 12px;
+             
             box-shadow: var(--shadow-1);
             overflow: hidden;
             position: relative;
@@ -419,7 +419,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
         /* Action Card */
         .action-card {
             background: var(--surface-color);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow-1);
             display: flex;
             align-items: center;
@@ -432,7 +432,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
             height: 40px;
             background: var(--primary-light);
             color: var(--primary-color);
-            border-radius: 50%;
+             
             display: flex;
             align-items: center;
             justify-content: center;
@@ -450,14 +450,14 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
             padding: 12px 16px; 
             font-weight: 500; 
             font-size: 15px; 
-            border-radius: var(--radius) var(--radius) 0 0;
+             
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
         .semester-body { 
             background: var(--surface-color); 
-            border-radius: 0 0 var(--radius) var(--radius); 
+              
             box-shadow: var(--shadow-1); 
         }
         
@@ -486,7 +486,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
         .subject-title { font-size: 13px; color: var(--text-main); flex: 1; padding-right: 10px; }
         .grade-badge { 
             padding: 4px 8px; 
-            border-radius: var(--radius); 
+              
             font-size: 12px; 
             font-weight: 500; 
             white-space: nowrap;
@@ -551,9 +551,9 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
         .nav-item .material-icons { font-size: 24px; }
 
         /* Alerts */
-        .alert-info { padding: 16px; background-color: #E3F2FD; border-radius: var(--radius); color: #0D47A1; font-size: 14px; box-shadow: var(--shadow-1); margin-bottom: 16px; }
+        .alert-info { padding: 16px; background-color: #E3F2FD;   color: #0D47A1; font-size: 14px; box-shadow: var(--shadow-1); margin-bottom: 16px; }
         
-        .btn { padding: 12px 16px; border: none; border-radius: var(--radius); cursor: pointer; font-size: 14px; font-weight: 500; text-decoration: none; display: inline-block; text-align: center; width: 100%; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: var(--shadow-1); }
+        .btn { padding: 12px 16px; border: none;   cursor: pointer; font-size: 14px; font-weight: 500; text-decoration: none; display: inline-block; text-align: center; width: 100%; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: var(--shadow-1); }
         .btn-primary { background-color: var(--primary-color); color: white; }
     </style>
 </head>
@@ -750,7 +750,7 @@ if (($section === 'grades' || $section === 'plan') && $profile && !empty($profil
 
                 <a href="index.php?section=reset" class="action-card">
                     <div class="action-icon">
-                        <span class="material-icons" style="color: #F44336; background: #FFEBEE; padding: 8px; border-radius: 50%;">lock_reset</span>
+                        <span class="material-icons" style="color: #F44336; background: #FFEBEE; padding: 8px;  ">lock_reset</span>
                     </div>
                     <div class="action-text">
                         <div class="action-title">Password Reset</div>
