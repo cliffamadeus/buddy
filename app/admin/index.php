@@ -5,65 +5,160 @@ require '../../config/config.php';
 requireRole('admin');
 requireCsrfToken();
 
-// Determine current section
-$section = $_GET['section'] ?? 'activity-logs';
+// ---------------------------------------------------------------
+// Request state
+// ---------------------------------------------------------------
+$validSections = ['overview', 'activity-logs', 'user-sessions'];
+$section = $_GET['section'] ?? 'overview';
+if (!in_array($section, $validSections, true)) {
+    $section = 'overview';
+}
 
-// Filter for logs (all-time is default; specific dates optional)
+// Overview range (drives Top Activities + Top Active Users)
+$range = $_GET['range'] ?? 'all';
+if (!in_array($range, ['7d', '30d', 'all'], true)) {
+    $range = 'all';
+}
+$rangeSqlMap = [
+    '7d'  => "activity_log_created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)",
+    '30d' => "activity_log_created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)",
+    'all' => '',
+];
+$rangeSql = $rangeSqlMap[$range];
+$rangeLabels = ['7d' => 'Last 7 days', '30d' => 'Last 30 days', 'all' => 'All time'];
+
+// Activity log filters (all-time is default; specific dates optional)
 $logFilter = $_GET['log_filter'] ?? 'all';
 $logFrom   = $_GET['log_from'] ?? '';
 $logTo     = $_GET['log_to'] ?? '';
+$logStatus = $_GET['log_status'] ?? 'all';
+$logQuery  = trim($_GET['log_q'] ?? '');
 
-// ---- Analytics ----
-
-// Users by role
-$roleCounts = [];
-$stmt = $pdo->query("SELECT user_role, COUNT(*) AS c FROM users GROUP BY user_role");
-foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-    $roleCounts[$r['user_role']] = (int) $r['c'];
+if (!in_array($logFilter, ['all', 'today', '7d', '30d', 'custom'], true)) {
+    $logFilter = 'all';
 }
-$totalUsers = array_sum($roleCounts);
+if (!in_array($logStatus, ['all', 'success', 'failed'], true)) {
+    $logStatus = 'all';
+}
 
-// Active sessions count
+$failedSql  = "LOWER(activity_log_status) IN ('failed','failure','error')";
+$successSql = "LOWER(activity_log_status) IN ('success','ok')";
+
+// ---------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------
+$h = function ($value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+};
+
+$logsUrl = function (array $params): string {
+    return 'index.php?' . http_build_query(array_merge(['section' => 'activity-logs'], $params));
+};
+
+function fmtDuration(int $seconds): string {
+    $h = floor($seconds / 3600);
+    $m = floor(($seconds % 3600) / 60);
+    $s = $seconds % 60;
+    return sprintf('%02d hr %02d min %02d sec', $h, $m, $s);
+}
+
+// "update-student" -> "Update Student"
+function prettyAction(string $action): string {
+    return ucwords(trim(str_replace(['-', '_'], ' ', $action)));
+}
+
+$roleColors = [
+    'admin'   => '#5e35b1',
+    'manager' => '#1565c0',
+    'faculty' => '#2e7d32',
+    'student' => '#e65100',
+];
+
+// ---------------------------------------------------------------
+// Counts used on every tab (tab badges)
+// ---------------------------------------------------------------
 $activeSessions = (int) $pdo->query("SELECT COUNT(*) FROM user_sessions WHERE session_end IS NULL")->fetchColumn();
+$totalLogs      = (int) $pdo->query("SELECT COUNT(*) FROM activity_logs")->fetchColumn();
 
-// Activity log total
-$totalLogs = (int) $pdo->query("SELECT COUNT(*) FROM activity_logs")->fetchColumn();
+// ---------------------------------------------------------------
+// Section data
+// ---------------------------------------------------------------
+if ($section === 'overview') {
 
-// Activity in last 7 days (always all-time view of recent activity)
-$stmt = $pdo->query("
-    SELECT DATE(activity_log_created_at) AS d, COUNT(*) AS c
-    FROM activity_logs
-    WHERE activity_log_created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
-    GROUP BY DATE(activity_log_created_at)
-    ORDER BY d ASC
-");
-$dailyRaw = [];
-foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-    $dailyRaw[$r['d']] = (int) $r['c'];
-}
-$last7Days = [];
-for ($i = 6; $i >= 0; $i--) {
-    $day = date('Y-m-d', strtotime("-$i days"));
-    $last7Days[$day] = $dailyRaw[$day] ?? 0;
-}
-$maxDaily = max(1, max($last7Days));
+    // Users by role
+    $roleCounts = [];
+    $stmt = $pdo->query("SELECT user_role, COUNT(*) AS c FROM users GROUP BY user_role");
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $roleCounts[$r['user_role']] = (int) $r['c'];
+    }
+    $totalUsers = array_sum($roleCounts);
 
-// Top 5 most active users
-$stmt = $pdo->query("
-    SELECT user_email, COUNT(*) AS c
-    FROM activity_logs
-    WHERE user_email IS NOT NULL AND user_email <> ''
-    GROUP BY user_email
-    ORDER BY c DESC
-    LIMIT 5
-");
-$topUsers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // KPI numbers
+    $eventsToday = (int) $pdo->query("SELECT COUNT(*) FROM activity_logs WHERE DATE(activity_log_created_at) = CURDATE()")->fetchColumn();
+    $failed7d    = (int) $pdo->query("SELECT COUNT(*) FROM activity_logs WHERE activity_log_created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) AND $failedSql")->fetchColumn();
 
-// ---- Section data ----
+    // Activity in last 7 days
+    $stmt = $pdo->query("
+        SELECT DATE(activity_log_created_at) AS d, COUNT(*) AS c
+        FROM activity_logs
+        WHERE activity_log_created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE(activity_log_created_at)
+        ORDER BY d ASC
+    ");
+    $dailyRaw = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $dailyRaw[$r['d']] = (int) $r['c'];
+    }
+    $last7Days = [];
+    for ($i = 6; $i >= 0; $i--) {
+        $day = date('Y-m-d', strtotime("-$i days"));
+        $last7Days[$day] = $dailyRaw[$day] ?? 0;
+    }
+    $maxDaily = max(1, max($last7Days));
 
-if ($section === 'activity-logs') {
-    // Build filter clause
-    $where = [];
+    // Top activities: "update-student-ID-12" and "update-student-ID-40" count as one "update-student"
+    $rangeWhere = $rangeSql !== '' ? "WHERE $rangeSql" : '';
+    $stmt = $pdo->query("
+        SELECT
+            SUBSTRING_INDEX(activity_log_action, '-ID-', 1) AS action_name,
+            COUNT(*) AS c,
+            SUM(CASE WHEN $failedSql THEN 1 ELSE 0 END) AS failures
+        FROM activity_logs
+        $rangeWhere
+        GROUP BY action_name
+        ORDER BY c DESC
+        LIMIT 8
+    ");
+    $topActivities = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $topActivityMax = 1;
+    foreach ($topActivities as $a) {
+        $topActivityMax = max($topActivityMax, (int) $a['c']);
+    }
+
+    // Top 5 most active users
+    $userWhere = "WHERE user_email IS NOT NULL AND user_email <> ''" . ($rangeSql !== '' ? " AND $rangeSql" : '');
+    $stmt = $pdo->query("
+        SELECT user_email, COUNT(*) AS c
+        FROM activity_logs
+        $userWhere
+        GROUP BY user_email
+        ORDER BY c DESC
+        LIMIT 5
+    ");
+    $topUsers = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Latest activity preview
+    $stmt = $pdo->query("
+        SELECT user_email, activity_log_action, activity_log_status, activity_log_created_at
+        FROM activity_logs
+        ORDER BY activity_log_created_at DESC
+        LIMIT 8
+    ");
+    $recentActivities = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} elseif ($section === 'activity-logs') {
+
+    $where  = [];
     $params = [];
 
     if ($logFilter === 'today') {
@@ -77,12 +172,30 @@ if ($section === 'activity-logs') {
         if ($logTo !== '')   { $where[] = "DATE(activity_log_created_at) <= ?"; $params[] = $logTo; }
     }
 
+    if ($logStatus === 'failed') {
+        $where[] = $failedSql;
+    } elseif ($logStatus === 'success') {
+        $where[] = $successSql;
+    }
+
+    if ($logQuery !== '') {
+        $where[] = "(user_email LIKE ? OR activity_log_action LIKE ?)";
+        $like = '%' . addcslashes($logQuery, '%_\\') . '%';
+        $params[] = $like;
+        $params[] = $like;
+    }
+
     $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-    $sql = "SELECT * FROM activity_logs $whereSql ORDER BY activity_log_created_at DESC LIMIT 100";
-    $stmt = $pdo->prepare($sql);
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM activity_logs $whereSql");
+    $stmt->execute($params);
+    $matchCount = (int) $stmt->fetchColumn();
+
+    $stmt = $pdo->prepare("SELECT * FROM activity_logs $whereSql ORDER BY activity_log_created_at DESC LIMIT 100");
     $stmt->execute($params);
     $activities = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $hasLogFilters = ($logFilter !== 'all' || $logStatus !== 'all' || $logQuery !== '');
 
 } elseif ($section === 'user-sessions') {
 
@@ -104,19 +217,13 @@ if ($section === 'activity-logs') {
     $sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function fmtDuration(int $seconds): string {
-    $h = floor($seconds / 3600);
-    $m = floor(($seconds % 3600) / 60);
-    $s = $seconds % 60;
-    return sprintf('%02d hr %02d min %02d sec', $h, $m, $s);
-}
-
-$roleColors = [
-    'admin'   => '#5e35b1',
-    'manager' => '#1565c0',
-    'faculty' => '#2e7d32',
-    'student' => '#e65100',
-];
+// Status badge class helper
+$statusClassFor = function ($status): string {
+    $key = strtolower((string) $status);
+    if (in_array($key, ['success', 'ok'], true)) return 'success';
+    if (in_array($key, ['failure', 'failed', 'error'], true)) return 'failure';
+    return '';
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -127,19 +234,21 @@ $roleColors = [
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
     <style>
         :root {
-            --bg: #f5f5f5;
+            --bg: #f0f2f5;
             --surface: #ffffff;
-            --text: #212121;
-            --muted: #757575;
+            --text: #1f2933;
+            --muted: #6b7280;
             --primary: #1976d2;
+            --primary-dark: #0d47a1;
             --danger: #d32f2f;
             --success: #2e7d32;
-            --border: #e0e0e0;
-            --shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
-            --radius: 8px;
+            --warning: #ed6c02;
+            --border: #dfe3e8;
+            --shadow: 0 1px 3px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.06);
+            --radius: 0;
         }
 
-        * { box-sizing: border-box; }
+        * { box-sizing: border-box; border-radius: 0; }
 
         body {
             margin: 0;
@@ -149,17 +258,17 @@ $roleColors = [
             line-height: 1.5;
         }
 
+        a { color: var(--primary); }
+
+        /* ---------- App bar (level 1) ---------- */
         .app-bar {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            padding: 12px 20px;
-            background: var(--surface);
-            box-shadow: var(--shadow);
-            position: sticky;
-            top: 0;
-            z-index: 10;
+            padding: 12px 24px;
+            background: var(--primary-dark);
+            color: #fff;
         }
 
         .app-bar h1 {
@@ -174,10 +283,81 @@ $roleColors = [
         .app-bar form { margin: 0; }
         .app-bar .material-icons { font-size: 20px; }
 
-        main {
-            max-width: 1200px;
+        /* ---------- Tabs (level 2) ---------- */
+        .tabbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .tabs {
+            max-width: 1240px;
             margin: 0 auto;
-            padding: 24px 20px 48px;
+            padding: 0 24px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .tabs a {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 18px;
+            font-size: .875rem;
+            font-weight: 500;
+            color: var(--muted);
+            text-decoration: none;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tabs a:hover { color: var(--text); background: #f7f8fa; }
+        .tabs a.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tabs a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+        .tabs a .material-icons { font-size: 20px; }
+        .tabs .spacer { margin-left: auto; }
+
+        .tab-count {
+            font-size: .6875rem;
+            font-weight: 600;
+            background: #e8eaed;
+            color: var(--muted);
+            padding: 1px 7px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tabs a.active .tab-count { background: #e3f0fc; color: var(--primary); }
+
+        /* ---------- Page ---------- */
+        main {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 28px 24px 56px;
+        }
+
+        .page-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .page-head h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin: 0;
+            line-height: 1.2;
+        }
+
+        .page-head p {
+            margin: 4px 0 0;
+            font-size: .875rem;
+            color: var(--muted);
         }
 
         .btn {
@@ -186,152 +366,199 @@ $roleColors = [
             gap: 6px;
             font: inherit;
             font-size: .875rem;
+            font-weight: 500;
             cursor: pointer;
-            border: none;
-            border-radius: var(--radius);
+            border: 1px solid var(--primary);
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
             text-decoration: none;
-            transition: opacity .15s ease;
+            transition: background .15s ease;
         }
 
-        .btn:hover { opacity: .9; }
+        .btn:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
         .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         .btn .material-icons { font-size: 18px; }
 
-        /* Tabs */
-        .tabs {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            border-bottom: 1px solid var(--border);
-            margin-bottom: 24px;
-        }
+        .btn.on-dark { background: transparent; border-color: rgba(255,255,255,.6); }
+        .btn.on-dark:hover { background: rgba(255,255,255,.12); border-color: #fff; }
 
-        .tabs a {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 10px 16px;
-            font-size: .875rem;
+        /* Segmented control (range) */
+        .segmented { display: inline-flex; border: 1px solid var(--border); background: var(--surface); }
+        .segmented a {
+            padding: 7px 14px;
+            font-size: .8125rem;
             font-weight: 500;
             color: var(--muted);
             text-decoration: none;
-            border-bottom: 2px solid transparent;
-            margin-bottom: -1px;
-            border-radius: var(--radius) var(--radius) 0 0;
+            border-right: 1px solid var(--border);
         }
+        .segmented a:last-child { border-right: none; }
+        .segmented a:hover { background: #f7f8fa; color: var(--text); }
+        .segmented a.active { background: var(--primary); color: #fff; }
 
-        .tabs a:hover { color: var(--text); background: #fafafa; }
-        .tabs a.active { color: var(--primary); border-bottom-color: var(--primary); }
-        .tabs a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-        .tabs a .material-icons { font-size: 18px; }
-
-        /* Stat grid */
-        .stats-grid {
+        /* ---------- KPI cards (level 3: biggest numbers) ---------- */
+        .kpi-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
             gap: 16px;
             margin-bottom: 24px;
         }
 
-        .stat-card {
+        .kpi {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+            border-left: 4px solid var(--primary);
             box-shadow: var(--shadow);
-            padding: 16px;
+            padding: 16px 18px;
         }
 
-        .stat-card .label {
+        .kpi.good   { border-left-color: var(--success); }
+        .kpi.alert  { border-left-color: var(--danger); }
+        .kpi.accent { border-left-color: var(--warning); }
+
+        .kpi .label {
             display: flex;
             align-items: center;
             gap: 6px;
-            font-size: .75rem;
+            font-size: .6875rem;
             font-weight: 600;
             color: var(--muted);
             text-transform: uppercase;
-            letter-spacing: .04em;
-            margin-bottom: 6px;
+            letter-spacing: .05em;
         }
 
-        .stat-card .label .material-icons { font-size: 16px; color: var(--primary); }
+        .kpi .label .material-icons { font-size: 16px; }
 
-        .stat-card .value {
-            font-size: 1.75rem;
-            font-weight: 600;
-            line-height: 1.2;
+        .kpi .value {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1.15;
+            margin: 6px 0 2px;
+            font-variant-numeric: tabular-nums;
         }
 
-        /* Analytics cards */
-        .analytics-grid {
+        .kpi .sub { font-size: .75rem; color: var(--muted); }
+        .kpi.alert .value { color: var(--danger); }
+
+        /* ---------- Analytics cards ---------- */
+        .grid-12 {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            grid-template-columns: repeat(12, 1fr);
             gap: 16px;
-            margin-bottom: 24px;
+            margin-bottom: 16px;
         }
+
+        .span-7 { grid-column: span 7; }
+        .span-5 { grid-column: span 5; }
+        .span-12 { grid-column: span 12; }
 
         .card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
             box-shadow: var(--shadow);
             padding: 20px;
+            min-width: 0;
         }
 
-        .card h2 {
-            font-size: .875rem;
-            font-weight: 600;
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: .04em;
-            margin: 0 0 16px;
+        .card-head {
             display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
         }
 
-        .card h2 .material-icons { font-size: 18px; color: var(--primary); }
+        .card-head h3 {
+            font-size: .8125rem;
+            font-weight: 600;
+            color: var(--text);
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-head h3 .material-icons { font-size: 18px; color: var(--primary); }
+
+        .card-head .link {
+            font-size: .8125rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .card-head .link:hover { text-decoration: underline; }
+        .card-head .link .material-icons { font-size: 16px; }
+
+        .card-note { font-size: .75rem; color: var(--muted); margin: -8px 0 14px; }
+
+        /* Top activities (ranked list) */
+        .rank-list { display: flex; flex-direction: column; }
+
+        .rank-row {
+            display: grid;
+            grid-template-columns: 28px minmax(130px, 1.1fr) 2fr 56px;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 8px;
+            border-bottom: 1px solid var(--border);
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .rank-row:last-child { border-bottom: none; }
+        .rank-row:hover { background: #f7f8fa; }
+
+        .rank-num {
+            font-size: .8125rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .rank-row:first-child .rank-num { color: var(--primary); }
+
+        .rank-name { font-size: .875rem; font-weight: 500; min-width: 0; }
+        .rank-name small { display: block; font-size: .6875rem; font-weight: 500; color: var(--danger); }
+
+        .rank-bar { height: 10px; background: var(--bg); }
+        .rank-bar .fill { display: block; height: 100%; background: var(--primary); }
+        .rank-row:first-child .rank-bar .fill { background: var(--primary-dark); }
+
+        .rank-count {
+            text-align: right;
+            font-weight: 600;
+            font-size: .875rem;
+            font-variant-numeric: tabular-nums;
+        }
 
         /* Role bars */
         .role-row {
             display: flex;
             align-items: center;
             gap: 10px;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
             font-size: .8125rem;
         }
 
-        .role-row .role-name {
-            flex: 0 0 80px;
-            font-weight: 500;
-            text-transform: capitalize;
-        }
+        .role-row:last-child { margin-bottom: 0; }
 
-        .role-row .bar-track {
-            flex: 1;
-            height: 8px;
-            background: var(--bg);
-            border-radius: 999px;
-            overflow: hidden;
-        }
+        .role-row .role-name { flex: 0 0 76px; font-weight: 500; text-transform: capitalize; }
+        .role-row .bar-track { flex: 1; height: 10px; background: var(--bg); overflow: hidden; }
+        .role-row .bar-fill { height: 100%; }
+        .role-row .role-count { flex: 0 0 40px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-        .role-row .bar-fill { height: 100%; border-radius: 999px; }
-
-        .role-row .role-count {
-            flex: 0 0 40px;
-            text-align: right;
-            color: var(--muted);
-            font-variant-numeric: tabular-nums;
-        }
-
-        /* Activity bars */
+        /* 7-day activity */
         .activity-bars {
             display: flex;
             align-items: flex-end;
-            gap: 8px;
-            height: 100px;
+            gap: 10px;
+            height: 150px;
             padding-top: 8px;
         }
 
@@ -344,63 +571,46 @@ $roleColors = [
             height: 100%;
         }
 
-        .activity-bar {
-            flex: 1;
-            width: 100%;
-            display: flex;
-            align-items: flex-end;
-        }
+        .activity-bar { flex: 1; width: 100%; display: flex; align-items: flex-end; }
 
         .activity-bar .fill {
             width: 100%;
-            background: var(--primary);
-            border-radius: 4px 4px 0 0;
+            background: #90caf9;
             min-height: 2px;
         }
 
+        .activity-bar-col.today .fill { background: var(--primary); }
         .activity-bar-col .day { font-size: .6875rem; color: var(--muted); white-space: nowrap; }
+        .activity-bar-col.today .day { color: var(--primary); font-weight: 700; }
         .activity-bar-col .count { font-size: .6875rem; font-weight: 600; }
 
         /* Top users */
         .top-list { list-style: none; margin: 0; padding: 0; }
 
-        .top-list li {
+        .top-list li { border-bottom: 1px solid var(--border); }
+        .top-list li:last-child { border-bottom: none; }
+
+        .top-list a {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 8px 0;
-            border-bottom: 1px solid var(--border);
+            padding: 9px 4px;
             font-size: .8125rem;
+            color: inherit;
+            text-decoration: none;
         }
 
-        .top-list li:last-child { border-bottom: none; }
+        .top-list a:hover { background: #f7f8fa; }
 
-        .top-list .who {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-
+        .top-list .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .top-list .who .material-icons { font-size: 18px; color: var(--muted); flex-shrink: 0; }
+        .top-list .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .top-list .count { font-weight: 600; color: var(--primary); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 
-        .top-list .who span {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
+        .empty-hint { font-size: .8125rem; color: var(--muted); font-style: italic; padding: 8px 0; margin: 0; }
 
-        .top-list .count { font-weight: 600; color: var(--primary); flex-shrink: 0; }
-
-        .empty-hint {
-            font-size: .8125rem;
-            color: var(--muted);
-            font-style: italic;
-            padding: 8px 0;
-        }
-
-        /* Filters */
+        /* ---------- Filters ---------- */
         .filters {
             display: flex;
             flex-wrap: wrap;
@@ -408,34 +618,27 @@ $roleColors = [
             gap: 12px;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
             box-shadow: var(--shadow);
             padding: 16px;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
         }
 
-        .filters .field {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            min-width: 150px;
-        }
+        .filters .field { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+        .filters .field.grow { flex: 1; min-width: 220px; }
 
-        .filters label {
-            font-size: .8125rem;
-            font-weight: 500;
-            color: var(--muted);
-        }
+        .filters label { font-size: .75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 
         .filters select,
-        .filters input[type="date"] {
+        .filters input[type="date"],
+        .filters input[type="search"],
+        .filters input[type="text"] {
             font: inherit;
             font-size: .875rem;
             padding: 8px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
             background: var(--surface);
             color: var(--text);
+            width: 100%;
         }
 
         .filters select:focus,
@@ -445,11 +648,7 @@ $roleColors = [
             box-shadow: 0 0 0 2px rgba(25,118,210,.2);
         }
 
-        .filters .filter-actions {
-            display: flex;
-            gap: 8px;
-            margin-left: auto;
-        }
+        .filters .filter-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 
         .filters .clear {
             display: inline-flex;
@@ -459,91 +658,79 @@ $roleColors = [
             color: var(--muted);
             text-decoration: none;
             padding: 8px;
-            border-radius: var(--radius);
         }
 
         .filters .clear:hover { background: var(--bg); }
         .filters .clear .material-icons { font-size: 18px; }
 
-        /* Tables */
+        .result-meta { font-size: .8125rem; color: var(--muted); margin: 0 0 8px; }
+        .result-meta strong { color: var(--text); }
+
+        /* ---------- Tables ---------- */
         .table-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
             box-shadow: var(--shadow);
             overflow-x: auto;
             margin-bottom: 16px;
         }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: .8125rem;
-        }
+        table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 
         thead th {
             text-align: left;
             padding: 12px 16px;
-            font-weight: 500;
+            font-size: .6875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .05em;
             color: var(--muted);
             border-bottom: 1px solid var(--border);
             white-space: nowrap;
-            background: #fafafa;
+            background: #f7f8fa;
         }
 
-        tbody td {
-            padding: 10px 16px;
-            border-bottom: 1px solid var(--border);
-            vertical-align: middle;
-        }
-
+        tbody td { padding: 10px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
         tbody tr:last-child td { border-bottom: none; }
-        tbody tr:hover { background: #fafafa; }
+        tbody tr:hover { background: #f7f8fa; }
+        tbody tr.row-failed { box-shadow: inset 3px 0 0 var(--danger); }
 
         .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; }
         .nowrap { white-space: nowrap; }
         .clip { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .cell-link { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--muted); }
+        .cell-link:hover { color: var(--primary); border-bottom-color: var(--primary); }
 
         .badge {
             display: inline-block;
             font-size: .6875rem;
             font-weight: 600;
             padding: 2px 8px;
-            border-radius: 999px;
             text-transform: capitalize;
             white-space: nowrap;
+            background: #eceff1;
+            color: #546e7a;
         }
 
         .badge.success { background: #e8f5e9; color: var(--success); }
-        .badge.failure, .badge.failed { background: #fdecea; color: var(--danger); }
-        .badge.active { background: #e8f5e9; color: var(--success); }
+        .badge.failure { background: #fdecea; color: var(--danger); }
+        .badge.active  { background: #e8f5e9; color: var(--success); }
 
-        .empty-row td {
-            text-align: center;
-            padding: 40px 16px;
-            color: var(--muted);
-        }
+        .empty-row td { text-align: center; padding: 48px 16px; color: var(--muted); }
+        .empty-row .material-icons { display: block; font-size: 32px; margin: 0 auto 6px; color: #b0b7c0; }
 
-        .section-title {
-            font-size: 1rem;
-            font-weight: 500;
-            margin: 0 0 12px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .section-title .material-icons { font-size: 20px; color: var(--primary); }
-
-        .section-title .meta {
-            font-weight: 400;
-            color: var(--muted);
-            font-size: .8125rem;
-            margin-left: 4px;
+        @media (max-width: 900px) {
+            .span-7, .span-5 { grid-column: span 12; }
+            .rank-row { grid-template-columns: 24px 1fr 56px; }
+            .rank-bar { display: none; }
         }
 
         @media (max-width: 640px) {
-            .stats-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+            main { padding: 20px 16px 40px; }
+            .tabs { padding: 0 8px; }
+            .tabs a { padding: 12px 12px; }
+            .tabs .spacer { margin-left: 0; }
             .filters .filter-actions { margin-left: 0; width: 100%; }
             .filters .field { min-width: 100%; }
         }
@@ -557,51 +744,132 @@ $roleColors = [
             Admin Dashboard
         </h1>
         <form method="POST" action="../../auth/signout.php">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-            <button type="submit" class="btn">
+            <input type="hidden" name="csrf_token" value="<?= $h(generateCsrfToken()) ?>">
+            <button type="submit" class="btn on-dark">
                 <span class="material-icons" aria-hidden="true">logout</span>
                 Sign Out
             </button>
         </form>
     </header>
 
-    <main>
-        <!-- Tabs -->
-        <nav class="tabs">
-            <a href="index.php?section=activity-logs" class="<?= $section === 'activity-logs' ? 'active' : '' ?>">
+    <!-- Tabs -->
+    <div class="tabbar">
+        <nav class="tabs" aria-label="Dashboard sections">
+            <a href="index.php?section=overview" class="<?= $section === 'overview' ? 'active' : '' ?>" <?= $section === 'overview' ? 'aria-current="page"' : '' ?>>
+                <span class="material-icons" aria-hidden="true">dashboard</span>
+                Overview
+            </a>
+            <a href="index.php?section=activity-logs" class="<?= $section === 'activity-logs' ? 'active' : '' ?>" <?= $section === 'activity-logs' ? 'aria-current="page"' : '' ?>>
                 <span class="material-icons" aria-hidden="true">history</span>
                 Activity Logs
+                <span class="tab-count"><?= number_format($totalLogs) ?></span>
             </a>
-            <a href="index.php?section=user-sessions" class="<?= $section === 'user-sessions' ? 'active' : '' ?>">
+            <a href="index.php?section=user-sessions" class="<?= $section === 'user-sessions' ? 'active' : '' ?>" <?= $section === 'user-sessions' ? 'aria-current="page"' : '' ?>>
                 <span class="material-icons" aria-hidden="true">devices</span>
-                Active Sessions
+                User Sessions
+                <span class="tab-count"><?= number_format($activeSessions) ?></span>
             </a>
-            <a href="users.php">
+            <a href="users.php" class="spacer">
                 <span class="material-icons" aria-hidden="true">manage_accounts</span>
                 User Management
             </a>
         </nav>
+    </div>
 
-        <!-- Stat cards -->
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="label"><span class="material-icons">group</span>Total Users</div>
-                <div class="value"><?= number_format($totalUsers) ?></div>
+    <main>
+
+<?php if ($section === 'overview'): ?>
+
+        <!-- ============ OVERVIEW ============ -->
+        <div class="page-head">
+            <div>
+                <h2>Overview</h2>
+                <p>System health and usage at a glance. The time range applies to Top Activities and Top Active Users.</p>
             </div>
-            <div class="stat-card">
-                <div class="label"><span class="material-icons">sensors</span>Active Sessions</div>
-                <div class="value"><?= number_format($activeSessions) ?></div>
-            </div>
-            <div class="stat-card">
-                <div class="label"><span class="material-icons">history</span>Activity Logs</div>
-                <div class="value"><?= number_format($totalLogs) ?></div>
+            <div class="segmented" role="group" aria-label="Time range">
+                <?php foreach (['7d' => '7 days', '30d' => '30 days', 'all' => 'All time'] as $key => $label): ?>
+                    <a href="index.php?section=overview&amp;range=<?= $key ?>" class="<?= $range === $key ? 'active' : '' ?>"><?= $label ?></a>
+                <?php endforeach; ?>
             </div>
         </div>
 
-        <!-- Analytics -->
-        <div class="analytics-grid">
-            <div class="card">
-                <h2><span class="material-icons">pie_chart</span>Users by Role</h2>
+        <!-- KPIs -->
+        <div class="kpi-grid">
+            <div class="kpi">
+                <div class="label"><span class="material-icons" aria-hidden="true">group</span>Total Users</div>
+                <div class="value"><?= number_format($totalUsers) ?></div>
+                <div class="sub">Across <?= count($roleCounts) ?> role<?= count($roleCounts) === 1 ? '' : 's' ?></div>
+            </div>
+            <div class="kpi good">
+                <div class="label"><span class="material-icons" aria-hidden="true">sensors</span>Active Sessions</div>
+                <div class="value"><?= number_format($activeSessions) ?></div>
+                <div class="sub">Signed in right now</div>
+            </div>
+            <div class="kpi accent">
+                <div class="label"><span class="material-icons" aria-hidden="true">bolt</span>Events Today</div>
+                <div class="value"><?= number_format($eventsToday) ?></div>
+                <div class="sub">Since midnight</div>
+            </div>
+            <div class="kpi <?= $failed7d > 0 ? 'alert' : 'good' ?>">
+                <div class="label"><span class="material-icons" aria-hidden="true"><?= $failed7d > 0 ? 'error_outline' : 'check_circle' ?></span>Failed Events</div>
+                <div class="value"><?= number_format($failed7d) ?></div>
+                <div class="sub">
+                    <?php if ($failed7d > 0): ?>
+                        <a href="<?= $h($logsUrl(['log_status' => 'failed', 'log_filter' => '7d'])) ?>">Review last 7 days</a>
+                    <?php else: ?>
+                        None in the last 7 days
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="kpi">
+                <div class="label"><span class="material-icons" aria-hidden="true">history</span>Total Logs</div>
+                <div class="value"><?= number_format($totalLogs) ?></div>
+                <div class="sub">All recorded activity</div>
+            </div>
+        </div>
+
+        <!-- Top activities (primary analytics) + roles -->
+        <div class="grid-12">
+            <section class="card span-7">
+                <div class="card-head">
+                    <h3><span class="material-icons" aria-hidden="true">leaderboard</span>Top Activities</h3>
+                    <a class="link" href="<?= $h($logsUrl(['log_filter' => $range === 'all' ? 'all' : $range])) ?>">
+                        View logs<span class="material-icons" aria-hidden="true">chevron_right</span>
+                    </a>
+                </div>
+                <p class="card-note"><?= $h($rangeLabels[$range]) ?> &middot; select an activity to see its log entries</p>
+
+                <?php if (empty($topActivities)): ?>
+                    <p class="empty-hint">No activity recorded for this period.</p>
+                <?php else: ?>
+                    <div class="rank-list">
+                        <?php foreach ($topActivities as $i => $a):
+                            $count = (int) $a['c'];
+                            $fails = (int) $a['failures'];
+                            $pct   = ($count / $topActivityMax) * 100;
+                        ?>
+                            <a class="rank-row" href="<?= $h($logsUrl(['log_q' => $a['action_name'], 'log_filter' => $range === 'all' ? 'all' : $range])) ?>"
+                               title="<?= $h($a['action_name']) ?>">
+                                <span class="rank-num"><?= $i + 1 ?></span>
+                                <span class="rank-name">
+                                    <?= $h(prettyAction($a['action_name'])) ?>
+                                    <?php if ($fails > 0): ?>
+                                        <small><?= number_format($fails) ?> failed</small>
+                                    <?php endif; ?>
+                                </span>
+                                <span class="rank-bar"><span class="fill" style="width: <?= round($pct, 1) ?>%;"></span></span>
+                                <span class="rank-count"><?= number_format($count) ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <section class="card span-5">
+                <div class="card-head">
+                    <h3><span class="material-icons" aria-hidden="true">pie_chart</span>Users by Role</h3>
+                    <a class="link" href="users.php">Manage<span class="material-icons" aria-hidden="true">chevron_right</span></a>
+                </div>
                 <?php if (empty($roleCounts)): ?>
                     <p class="empty-hint">No user data available.</p>
                 <?php else: ?>
@@ -610,203 +878,312 @@ $roleColors = [
                         $pct = $totalUsers > 0 ? ($count / $totalUsers) * 100 : 0;
                     ?>
                         <div class="role-row">
-                            <span class="role-name"><?= htmlspecialchars($role) ?></span>
+                            <span class="role-name"><?= $h($role) ?></span>
                             <div class="bar-track">
-                                <div class="bar-fill" style="width: <?= round($pct, 1) ?>%; background: <?= $color ?>;"></div>
+                                <div class="bar-fill" style="width: <?= round($pct, 1) ?>%; background: <?= $h($color) ?>;"></div>
                             </div>
                             <span class="role-count"><?= number_format($count) ?></span>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
-            </div>
+            </section>
+        </div>
 
-            <div class="card">
-                <h2><span class="material-icons">bar_chart</span>Activity (Last 7 Days)</h2>
+        <!-- Trend + top users -->
+        <div class="grid-12">
+            <section class="card span-7">
+                <div class="card-head">
+                    <h3><span class="material-icons" aria-hidden="true">bar_chart</span>Activity (Last 7 Days)</h3>
+                </div>
                 <div class="activity-bars">
+                    <?php $dayKeys = array_keys($last7Days); $lastDay = end($dayKeys); ?>
                     <?php foreach ($last7Days as $day => $count):
-                        $h = ($count / $maxDaily) * 100;
+                        $hgt = ($count / $maxDaily) * 100;
                     ?>
-                        <div class="activity-bar-col" title="<?= htmlspecialchars($day . ': ' . $count . ' events') ?>">
+                        <div class="activity-bar-col <?= $day === $lastDay ? 'today' : '' ?>" title="<?= $h($day . ': ' . $count . ' events') ?>">
                             <span class="count"><?= $count ?></span>
                             <div class="activity-bar">
-                                <div class="fill" style="height: <?= max(2, round($h)) ?>%;"></div>
+                                <div class="fill" style="height: <?= max(2, round($hgt)) ?>%;"></div>
                             </div>
-                            <span class="day"><?= date('D', strtotime($day)) ?></span>
+                            <span class="day"><?= $day === $lastDay ? 'Today' : date('D', strtotime($day)) ?></span>
                         </div>
                     <?php endforeach; ?>
                 </div>
-            </div>
+            </section>
 
-            <div class="card">
-                <h2><span class="material-icons">trending_up</span>Top Active Users</h2>
+            <section class="card span-5">
+                <div class="card-head">
+                    <h3><span class="material-icons" aria-hidden="true">trending_up</span>Top Active Users</h3>
+                </div>
+                <p class="card-note"><?= $h($rangeLabels[$range]) ?></p>
                 <?php if (empty($topUsers)): ?>
-                    <p class="empty-hint">No activity recorded yet.</p>
+                    <p class="empty-hint">No activity recorded for this period.</p>
                 <?php else: ?>
                     <ul class="top-list">
                         <?php foreach ($topUsers as $u): ?>
                             <li>
-                                <div class="who">
-                                    <span class="material-icons" aria-hidden="true">person</span>
-                                    <span title="<?= htmlspecialchars($u['user_email']) ?>"><?= htmlspecialchars($u['user_email']) ?></span>
-                                </div>
-                                <span class="count"><?= number_format((int) $u['c']) ?> events</span>
+                                <a href="<?= $h($logsUrl(['log_q' => $u['user_email'], 'log_filter' => $range === 'all' ? 'all' : $range])) ?>" title="View activity for <?= $h($u['user_email']) ?>">
+                                    <span class="who">
+                                        <span class="material-icons" aria-hidden="true">person</span>
+                                        <span><?= $h($u['user_email']) ?></span>
+                                    </span>
+                                    <span class="count"><?= number_format((int) $u['c']) ?> events</span>
+                                </a>
                             </li>
                         <?php endforeach; ?>
                     </ul>
                 <?php endif; ?>
+            </section>
+        </div>
+
+        <!-- Latest activity preview -->
+        <section class="card span-12" style="padding-bottom: 8px;">
+            <div class="card-head">
+                <h3><span class="material-icons" aria-hidden="true">schedule</span>Latest Activity</h3>
+                <a class="link" href="index.php?section=activity-logs">View all<span class="material-icons" aria-hidden="true">chevron_right</span></a>
+            </div>
+            <div style="overflow-x: auto; margin: 0 -20px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date &amp; Time</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($recentActivities)): ?>
+                            <tr class="empty-row">
+                                <td colspan="4"><span class="material-icons" aria-hidden="true">inbox</span>No activity recorded yet.</td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($recentActivities as $r):
+                                $sc = $statusClassFor($r['activity_log_status']);
+                            ?>
+                                <tr class="<?= $sc === 'failure' ? 'row-failed' : '' ?>">
+                                    <td class="nowrap"><?= $h($r['activity_log_created_at']) ?></td>
+                                    <td><?= $h($r['user_email']) ?></td>
+                                    <td><?= $h($r['activity_log_action']) ?></td>
+                                    <td><span class="badge <?= $sc ?>"><?= $h($r['activity_log_status']) ?></span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+<?php elseif ($section === 'activity-logs'): ?>
+
+        <!-- ============ ACTIVITY LOGS ============ -->
+        <div class="page-head">
+            <div>
+                <h2>Activity Logs</h2>
+                <p>Search and filter everything users have done in the system.</p>
             </div>
         </div>
 
-        <!-- Section: Activity Logs -->
-        <?php if ($section === 'activity-logs'): ?>
-            <h2 class="section-title">
-                <span class="material-icons">history</span>
-                Recent Activity Logs
-                <span class="meta">(showing up to 100)</span>
-            </h2>
+        <form class="filters" method="GET">
+            <input type="hidden" name="section" value="activity-logs">
 
-            <form class="filters" method="GET">
-                <input type="hidden" name="section" value="activity-logs">
+            <div class="field grow">
+                <label for="log_q">Search</label>
+                <input type="search" id="log_q" name="log_q" value="<?= $h($logQuery) ?>" placeholder="User email or action..." autocomplete="off">
+            </div>
 
-                <div class="field">
-                    <label for="log_filter">Time range</label>
-                    <select id="log_filter" name="log_filter" onchange="toggleCustomDates()">
-                        <option value="all"    <?= $logFilter === 'all'    ? 'selected' : '' ?>>All time</option>
-                        <option value="today"  <?= $logFilter === 'today'  ? 'selected' : '' ?>>Today</option>
-                        <option value="7d"     <?= $logFilter === '7d'     ? 'selected' : '' ?>>Last 7 days</option>
-                        <option value="30d"    <?= $logFilter === '30d'    ? 'selected' : '' ?>>Last 30 days</option>
-                        <option value="custom" <?= $logFilter === 'custom' ? 'selected' : '' ?>>Custom range</option>
-                    </select>
-                </div>
+            <div class="field">
+                <label for="log_filter">Time range</label>
+                <select id="log_filter" name="log_filter" onchange="toggleCustomDates()">
+                    <option value="all"    <?= $logFilter === 'all'    ? 'selected' : '' ?>>All time</option>
+                    <option value="today"  <?= $logFilter === 'today'  ? 'selected' : '' ?>>Today</option>
+                    <option value="7d"     <?= $logFilter === '7d'     ? 'selected' : '' ?>>Last 7 days</option>
+                    <option value="30d"    <?= $logFilter === '30d'    ? 'selected' : '' ?>>Last 30 days</option>
+                    <option value="custom" <?= $logFilter === 'custom' ? 'selected' : '' ?>>Custom range</option>
+                </select>
+            </div>
 
-                <div class="field custom-dates" style="<?= $logFilter === 'custom' ? '' : 'display:none;' ?>">
-                    <label for="log_from">From</label>
-                    <input type="date" id="log_from" name="log_from" value="<?= htmlspecialchars($logFrom) ?>">
-                </div>
-                <div class="field custom-dates" style="<?= $logFilter === 'custom' ? '' : 'display:none;' ?>">
-                    <label for="log_to">To</label>
-                    <input type="date" id="log_to" name="log_to" value="<?= htmlspecialchars($logTo) ?>">
-                </div>
+            <div class="field custom-dates" style="<?= $logFilter === 'custom' ? '' : 'display:none;' ?>">
+                <label for="log_from">From</label>
+                <input type="date" id="log_from" name="log_from" value="<?= $h($logFrom) ?>">
+            </div>
+            <div class="field custom-dates" style="<?= $logFilter === 'custom' ? '' : 'display:none;' ?>">
+                <label for="log_to">To</label>
+                <input type="date" id="log_to" name="log_to" value="<?= $h($logTo) ?>">
+            </div>
 
-                <div class="filter-actions">
-                    <button type="submit" class="btn">
-                        <span class="material-icons" aria-hidden="true">filter_list</span>
-                        Filter
-                    </button>
-                    <?php if ($logFilter !== 'all'): ?>
-                        <a class="clear" href="index.php?section=activity-logs">
-                            <span class="material-icons" aria-hidden="true">close</span>
-                            Clear
-                        </a>
+            <div class="field">
+                <label for="log_status">Status</label>
+                <select id="log_status" name="log_status">
+                    <option value="all"     <?= $logStatus === 'all'     ? 'selected' : '' ?>>All statuses</option>
+                    <option value="success" <?= $logStatus === 'success' ? 'selected' : '' ?>>Success</option>
+                    <option value="failed"  <?= $logStatus === 'failed'  ? 'selected' : '' ?>>Failed</option>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <?php if ($hasLogFilters): ?>
+                    <a class="clear" href="index.php?section=activity-logs">
+                        <span class="material-icons" aria-hidden="true">close</span>
+                        Clear
+                    </a>
+                <?php endif; ?>
+                <button type="submit" class="btn">
+                    <span class="material-icons" aria-hidden="true">filter_list</span>
+                    Apply
+                </button>
+            </div>
+        </form>
+
+        <p class="result-meta">
+            Showing <strong><?= number_format(count($activities)) ?></strong>
+            of <strong><?= number_format($matchCount) ?></strong>
+            <?= $hasLogFilters ? 'matching' : 'total' ?> entries (latest 100 shown)
+        </p>
+
+        <div class="table-card">
+            <table id="activityTable">
+                <thead>
+                    <tr>
+                        <th>Record ID</th>
+                        <th>User ID</th>
+                        <th>User Email</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                        <th>IP Address</th>
+                        <th>User Agent</th>
+                        <th>Date &amp; Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($activities)): ?>
+                        <tr class="empty-row">
+                            <td colspan="8"><span class="material-icons" aria-hidden="true">search_off</span>No activity logs match the current filters.</td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($activities as $activity):
+                            $sc = $statusClassFor($activity['activity_log_status']);
+                            $baseAction = explode('-ID-', (string) $activity['activity_log_action'], 2)[0];
+                        ?>
+                            <tr class="<?= $sc === 'failure' ? 'row-failed' : '' ?>">
+                                <td class="mono"><?= $h($activity['activity_log_id']) ?></td>
+                                <td class="mono"><?= $h($activity['user_id']) ?></td>
+                                <td>
+                                    <?php if (!empty($activity['user_email'])): ?>
+                                        <a class="cell-link" href="<?= $h($logsUrl(['log_q' => $activity['user_email']])) ?>" title="Show only this user's activity"><?= $h($activity['user_email']) ?></a>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <a class="cell-link" href="<?= $h($logsUrl(['log_q' => $baseAction])) ?>" title="Show similar actions"><?= $h($activity['activity_log_action']) ?></a>
+                                </td>
+                                <td><span class="badge <?= $sc ?>"><?= $h($activity['activity_log_status']) ?></span></td>
+                                <td class="mono"><?= $h($activity['activity_log_ip_address']) ?></td>
+                                <td class="clip" title="<?= $h($activity['activity_log_user_agent']) ?>"><?= $h($activity['activity_log_user_agent']) ?></td>
+                                <td class="nowrap"><?= $h($activity['activity_log_created_at']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
                     <?php endif; ?>
-                </div>
-            </form>
+                </tbody>
+            </table>
+        </div>
 
-            <div class="table-card">
-                <table id="activityTable">
-                    <thead>
-                        <tr>
-                            <th>Record ID</th>
-                            <th>User ID</th>
-                            <th>User Email</th>
-                            <th>Action</th>
-                            <th>Status</th>
-                            <th>IP Address</th>
-                            <th>User Agent</th>
-                            <th>Date &amp; Time</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($activities)): ?>
-                            <tr class="empty-row">
-                                <td colspan="8">No activity logs match the current filter.</td>
-                            </tr>
-                        <?php else: ?>
-                            <?php foreach ($activities as $activity):
-                                $statusKey = strtolower((string) $activity['activity_log_status']);
-                                $statusClass = in_array($statusKey, ['success', 'ok'], true) ? 'success' : (in_array($statusKey, ['failure','failed','error'], true) ? 'failure' : '');
-                            ?>
-                                <tr>
-                                    <td class="mono"><?= htmlspecialchars($activity['activity_log_id']) ?></td>
-                                    <td class="mono"><?= htmlspecialchars($activity['user_id']) ?></td>
-                                    <td><?= htmlspecialchars($activity['user_email']) ?></td>
-                                    <td><?= htmlspecialchars($activity['activity_log_action']) ?></td>
-                                    <td>
-                                        <span class="badge <?= $statusClass ?>">
-                                            <?= htmlspecialchars($activity['activity_log_status']) ?>
-                                        </span>
-                                    </td>
-                                    <td class="mono"><?= htmlspecialchars($activity['activity_log_ip_address']) ?></td>
-                                    <td class="clip" title="<?= htmlspecialchars($activity['activity_log_user_agent']) ?>">
-                                        <?= htmlspecialchars($activity['activity_log_user_agent']) ?>
-                                    </td>
-                                    <td class="nowrap"><?= htmlspecialchars($activity['activity_log_created_at']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
+<?php elseif ($section === 'user-sessions'): ?>
+
+        <!-- ============ USER SESSIONS ============ -->
+        <div class="page-head">
+            <div>
+                <h2>User Sessions</h2>
+                <p><?= number_format($activeSessions) ?> user<?= $activeSessions === 1 ? ' is' : 's are' ?> currently signed in.</p>
             </div>
-        <?php endif; ?>
+        </div>
 
-        <!-- Section: Active Sessions -->
-        <?php if ($section === 'user-sessions'): ?>
-            <h2 class="section-title">
-                <span class="material-icons">devices</span>
-                Active Sessions
-                <span class="meta">(<?= number_format($activeSessions) ?> currently active)</span>
-            </h2>
-
-            <div class="table-card">
-                <table id="sessionTable">
-                    <thead>
-                        <tr>
-                            <th>Session ID</th>
-                            <th>User ID</th>
-                            <th>Username</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Session Start</th>
-                            <th>Duration</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($sessions)): ?>
-                            <tr class="empty-row">
-                                <td colspan="7">No active sessions right now.</td>
-                            </tr>
-                        <?php else: ?>
-                            <?php foreach ($sessions as $session): ?>
-                                <tr>
-                                    <td class="mono"><?= htmlspecialchars($session['session_id']) ?></td>
-                                    <td class="mono"><?= htmlspecialchars($session['user_id']) ?></td>
-                                    <td><?= htmlspecialchars($session['user_username']) ?></td>
-                                    <td><?= htmlspecialchars($session['user_email']) ?></td>
-                                    <td>
-                                        <span class="badge" style="background:#f0f0f0; color:#616161;">
-                                            <?= htmlspecialchars($session['user_role']) ?>
-                                        </span>
-                                    </td>
-                                    <td class="nowrap"><?= htmlspecialchars($session['session_start']) ?></td>
-                                    <td class="nowrap mono">
-                                        <?php if ($session['session_duration'] !== null): ?>
-                                            <?= htmlspecialchars(fmtDuration((int) $session['session_duration'])) ?>
-                                        <?php else: ?>
-                                            <span class="badge active">Active</span>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
+        <div class="filters">
+            <div class="field grow">
+                <label for="sessionSearch">Search</label>
+                <input type="search" id="sessionSearch" placeholder="Username, email or session ID..." autocomplete="off" oninput="filterSessions()">
             </div>
+            <div class="field">
+                <label for="sessionRole">Role</label>
+                <select id="sessionRole" onchange="filterSessions()">
+                    <option value="">All roles</option>
+                    <?php foreach (array_unique(array_column($sessions, 'user_role')) as $role): ?>
+                        <option value="<?= $h(strtolower($role)) ?>"><?= $h(ucfirst($role)) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
 
-            <script>
-                // Optional: show live elapsed for active sessions with null duration
-                // (kept as-is; the badge simply shows "Active")
-            </script>
-        <?php endif; ?>
+        <p class="result-meta" id="sessionMeta">Showing <strong><?= number_format(count($sessions)) ?></strong> of <strong><?= number_format(count($sessions)) ?></strong> active sessions</p>
+
+        <div class="table-card">
+            <table id="sessionTable">
+                <thead>
+                    <tr>
+                        <th>Session ID</th>
+                        <th>User ID</th>
+                        <th>Username</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Session Start</th>
+                        <th>Duration</th>
+                    </tr>
+                </thead>
+                <tbody id="sessionBody">
+                    <?php if (empty($sessions)): ?>
+                        <tr class="empty-row">
+                            <td colspan="7"><span class="material-icons" aria-hidden="true">person_off</span>No active sessions right now.</td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($sessions as $session): ?>
+                            <tr class="session-row"
+                                data-role="<?= $h(strtolower($session['user_role'])) ?>"
+                                data-search="<?= $h(strtolower($session['session_id'] . ' ' . $session['user_username'] . ' ' . $session['user_email'] . ' ' . $session['user_role'])) ?>">
+                                <td class="mono"><?= $h($session['session_id']) ?></td>
+                                <td class="mono"><?= $h($session['user_id']) ?></td>
+                                <td><?= $h($session['user_username']) ?></td>
+                                <td><?= $h($session['user_email']) ?></td>
+                                <td><span class="badge"><?= $h($session['user_role']) ?></span></td>
+                                <td class="nowrap"><?= $h($session['session_start']) ?></td>
+                                <td class="nowrap mono">
+                                    <?php if ($session['session_duration'] !== null): ?>
+                                        <?= $h(fmtDuration((int) $session['session_duration'])) ?>
+                                    <?php else: ?>
+                                        <span class="badge active">Active</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        <tr class="empty-row" id="sessionEmpty" style="display: none;">
+                            <td colspan="7"><span class="material-icons" aria-hidden="true">search_off</span>No sessions match your search.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <script>
+            function filterSessions() {
+                const q = document.getElementById('sessionSearch').value.trim().toLowerCase();
+                const role = document.getElementById('sessionRole').value;
+                const rows = document.querySelectorAll('.session-row');
+                let shown = 0;
+
+                rows.forEach(row => {
+                    const ok = (q === '' || row.dataset.search.includes(q)) &&
+                               (role === '' || row.dataset.role === role);
+                    row.style.display = ok ? '' : 'none';
+                    if (ok) shown++;
+                });
+
+                const empty = document.getElementById('sessionEmpty');
+                if (empty) empty.style.display = (rows.length > 0 && shown === 0) ? '' : 'none';
+
+                document.getElementById('sessionMeta').innerHTML =
+                    'Showing <strong>' + shown + '</strong> of <strong>' + rows.length + '</strong> active sessions';
+            }
+        </script>
+
+<?php endif; ?>
 
         <script>
             function toggleCustomDates() {
