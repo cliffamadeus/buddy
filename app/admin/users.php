@@ -593,369 +593,693 @@ if ($section === 'reset_requests' && $action === 'dismiss') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Management</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <style>
+        :root {
+            --bg: #f5f5f5;
+            --surface: #ffffff;
+            --text: #212121;
+            --muted: #757575;
+            --primary: #1976d2;
+            --danger: #d32f2f;
+            --success: #2e7d32;
+            --warning: #ed6c02;
+            --border: #e0e0e0;
+            --shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+            --radius: 8px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        .app-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .app-bar h1 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .app-bar form { margin: 0; }
+        .app-bar .material-icons { font-size: 20px; }
+
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px 48px;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font: inherit;
+            font-size: .875rem;
+            cursor: pointer;
+            border: none;
+            border-radius: var(--radius);
+            padding: 8px 16px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            transition: opacity .15s ease;
+        }
+
+        .btn:hover { opacity: .9; }
+        .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+        .btn .material-icons { font-size: 18px; }
+
+        .btn.secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        .btn.danger {
+            background: var(--surface);
+            color: var(--danger);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        .btn.danger:hover { background: #fdecea; border-color: #f5c6cb; }
+
+        .btn.danger-solid {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        .btn.small {
+            padding: 5px 10px;
+            font-size: .8125rem;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+
+        .tabs a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 16px;
+            font-size: .875rem;
+            font-weight: 500;
+            color: var(--muted);
+            text-decoration: none;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            border-radius: var(--radius) var(--radius) 0 0;
+        }
+
+        .tabs a:hover { color: var(--text); background: #fafafa; }
+        .tabs a.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tabs a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+        .tabs a .material-icons { font-size: 18px; }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .toolbar .spacer { flex: 1; }
+
+        .results-count {
+            font-size: .875rem;
+            color: var(--muted);
+            margin: 0 0 12px;
+        }
+
+        /* Table card */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .8125rem;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 12px 16px;
+            font-weight: 500;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+            background: #fafafa;
+        }
+
+        tbody td {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background: #fafafa; }
+
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; }
+        .nowrap { white-space: nowrap; }
+
+        .badge {
+            display: inline-block;
+            font-size: .6875rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            text-transform: capitalize;
+            white-space: nowrap;
+        }
+
+        .badge.success { background: #e8f5e9; color: var(--success); }
+        .badge.danger  { background: #fdecea; color: var(--danger); }
+        .badge.warning { background: #fff3e0; color: var(--warning); }
+        .badge.muted   { background: #f0f0f0; color: var(--muted); }
+
+        .actions-cell {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: flex-end;
+        }
+
+        .empty-row td {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--muted);
+        }
+
+        /* Forms */
+        .form-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            max-width: 560px;
+        }
+
+        .form-card h2 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .field { margin-bottom: 16px; }
+
+        .field label {
+            display: block;
+            font-size: .875rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+
+        .field input[type="text"],
+        .field input[type="email"],
+        .field input[type="password"],
+        .field select {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .field input:focus,
+        .field select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .field .hint {
+            font-size: .8125rem;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .form-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .form-actions a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: .875rem;
+        }
+
+        .form-actions a:hover { text-decoration: underline; }
+
+        /* Delete confirm */
+        .delete-summary {
+            display: grid;
+            grid-template-columns: 120px 1fr;
+            gap: 8px 16px;
+            font-size: .875rem;
+            margin-bottom: 20px;
+            padding: 16px;
+            background: #fafafa;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+        }
+
+        .delete-summary dt {
+            font-weight: 600;
+            color: var(--muted);
+            margin: 0;
+        }
+
+        .delete-summary dd {
+            margin: 0;
+        }
+
+        .warning-banner {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #fdecea;
+            border: 1px solid #f5c6cb;
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            font-size: .875rem;
+            color: #b71c1c;
+            margin-bottom: 20px;
+        }
+
+        .warning-banner .material-icons { font-size: 20px; flex-shrink: 0; }
+
+        @media (max-width: 640px) {
+            .delete-summary { grid-template-columns: 1fr; }
+            .delete-summary dt { margin-top: 8px; }
+        }
+    </style>
 </head>
 <body>
-    <form method="POST" action="../../auth/signout.php">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-        <button type="submit">Sign Out</button>
-    </form>
 
-    <h1>User Management</h1>
+    <header class="app-bar">
+        <h1>
+            <span class="material-icons" aria-hidden="true">manage_accounts</span>
+            User Management
+        </h1>
+        <form method="POST" action="../../auth/signout.php">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+            <button type="submit" class="btn">
+                <span class="material-icons" aria-hidden="true">logout</span>
+                Sign Out
+            </button>
+        </form>
+    </header>
 
-    <nav>
-        <a href="index.php">Dashboard</a>
-        |
-        <a href="users.php?section=users">Users</a>
-        |
-        <a href="users.php?section=reset_requests">Password Reset Requests</a>
-    </nav>
-
-    <hr>
-
-    <!--USERS SECTION-->
-    <?php if ($section === 'users'): ?>
-
-        <h1>Users</h1>
-
-        <p>
-            <a href="users.php?section=users&action=create">
-                Add User
+    <main>
+        <nav class="tabs">
+            <a href="index.php">
+                <span class="material-icons" aria-hidden="true">arrow_back</span>
+                Dashboard
             </a>
-        </p>
+            <a href="users.php?section=users" class="<?= $section === 'users' ? 'active' : '' ?>">
+                <span class="material-icons" aria-hidden="true">group</span>
+                Users
+            </a>
+            <a href="users.php?section=reset_requests" class="<?= $section === 'reset_requests' ? 'active' : '' ?>">
+                <span class="material-icons" aria-hidden="true">lock_reset</span>
+                Password Reset Requests
+            </a>
+        </nav>
 
-        <?php if ($action === 'create'): ?>
+        <!--USERS SECTION-->
+        <?php if ($section === 'users'): ?>
 
-            <h2>Add User</h2>
+            <?php if ($action === 'create'): ?>
+                <div class="form-card">
+                    <h2>
+                        <span class="material-icons" aria-hidden="true">person_add</span>
+                        Add User
+                    </h2>
 
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
 
-                <p>
-                    <label>Email</label>
-                    <br>
-                    <input type="email" name="user_email" required>
+                        <div class="field">
+                            <label for="user_email">Email</label>
+                            <input type="email" id="user_email" name="user_email" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="user_username">Username</label>
+                            <input type="text" id="user_username" name="user_username" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="user_password">Password</label>
+                            <input type="password" id="user_password" name="user_password" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="user_role">Role</label>
+                            <select id="user_role" name="user_role" required>
+                                <option value="user">User</option>
+                                <option value="manager">Manager</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                            <p class="hint">Newly created accounts are unverified and must be verified by an admin.</p>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn">
+                                <span class="material-icons" aria-hidden="true">save</span>
+                                Save
+                            </button>
+                            <a href="users.php?section=users">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+
+            <?php elseif ($action === 'update'): ?>
+                <div class="form-card">
+                    <h2>
+                        <span class="material-icons" aria-hidden="true">edit</span>
+                        Update User
+                    </h2>
+
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+
+                        <div class="field">
+                            <label for="user_email">Email</label>
+                            <input type="email" id="user_email" name="user_email" value="<?= htmlspecialchars($user['user_email']) ?>" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="user_username">Username</label>
+                            <input type="text" id="user_username" name="user_username" value="<?= htmlspecialchars($user['user_username']) ?>" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="user_password">Password</label>
+                            <input type="password" id="user_password" name="user_password" placeholder="Leave blank to keep current password">
+                        </div>
+
+                        <div class="field">
+                            <label for="user_role">Role</label>
+                            <select id="user_role" name="user_role" required>
+                                <option value="user"    <?= $user['user_role'] === 'user'    ? 'selected' : '' ?>>User</option>
+                                <option value="manager" <?= $user['user_role'] === 'manager' ? 'selected' : '' ?>>Manager</option>
+                                <option value="admin"   <?= $user['user_role'] === 'admin'   ? 'selected' : '' ?>>Admin</option>
+                            </select>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn">
+                                <span class="material-icons" aria-hidden="true">save</span>
+                                Update
+                            </button>
+                            <a href="users.php?section=users">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+
+            <?php elseif ($action === 'delete'): ?>
+                <div class="form-card">
+                    <h2>
+                        <span class="material-icons" aria-hidden="true">delete</span>
+                        Confirm User Deletion
+                    </h2>
+
+                    <div class="warning-banner">
+                        <span class="material-icons" aria-hidden="true">warning</span>
+                        <div>
+                            You are about to permanently delete the following user. This action cannot be undone.
+                        </div>
+                    </div>
+
+                    <dl class="delete-summary">
+                        <dt>ID</dt>       <dd><?= htmlspecialchars($userToDelete['user_id']) ?></dd>
+                        <dt>Email</dt>    <dd><?= htmlspecialchars($userToDelete['user_email']) ?></dd>
+                        <dt>Username</dt> <dd><?= htmlspecialchars($userToDelete['user_username']) ?></dd>
+                        <dt>Role</dt>     <dd><?= htmlspecialchars($userToDelete['user_role']) ?></dd>
+                    </dl>
+
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+
+                        <div class="field">
+                            <label for="admin_password">Enter your admin password to confirm</label>
+                            <input type="password" id="admin_password" name="admin_password" required autofocus>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn danger-solid"
+                                    onclick="return confirm('Permanently delete this user?');">
+                                <span class="material-icons" aria-hidden="true">delete_forever</span>
+                                Delete User
+                            </button>
+                            <a href="users.php?section=users">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+
+            <?php elseif ($action === 'reset_password'): ?>
+                <div class="form-card">
+                    <h2>
+                        <span class="material-icons" aria-hidden="true">lock_reset</span>
+                        Reset Password
+                    </h2>
+
+                    <p style="font-size: .875rem; color: var(--muted); margin: 0 0 16px;">
+                        Resetting password for <strong><?= htmlspecialchars($user['user_email']) ?></strong>
+                    </p>
+
+                    <form method="POST">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+
+                        <div class="field">
+                            <label for="new_password">New Password</label>
+                            <input type="password" id="new_password" name="new_password" minlength="8" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="confirm_password">Confirm New Password</label>
+                            <input type="password" id="confirm_password" name="confirm_password" minlength="8" required>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn">
+                                <span class="material-icons" aria-hidden="true">lock_reset</span>
+                                Reset Password
+                            </button>
+                            <a href="users.php?section=users">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+
+            <?php else: ?>
+                <div class="toolbar">
+                    <a class="btn" href="users.php?section=users&action=create">
+                        <span class="material-icons" aria-hidden="true">person_add</span>
+                        Add User
+                    </a>
+                </div>
+
+                <p class="results-count">
+                    <?= count($users) ?> user<?= count($users) === 1 ? '' : 's' ?> total
                 </p>
 
-                <p>
-                    <label>Username</label>
-                    <br>
-                    <input type="text" name="user_username" required>
-                </p>
-
-                <p>
-                    <label>Password</label>
-                    <br>
-                    <input type="password" name="user_password" required>
-                </p>
-
-                <p>
-                    <label>Role</label>
-                    <br>
-                    <select name="user_role" required>
-                        <option value="user">User</option>
-                        <option value="manager">Manager</option>
-                        <option value="admin">Admin</option>
-                    </select>
-                </p>
-
-                <p>
-                    <em>Note: Newly created accounts are unverified and must be verified by an admin.</em>
-                </p>
-
-                <button type="submit">Save</button>
-
-                <a href="users.php?section=users">Cancel</a>
-            </form>
-
-        <?php elseif ($action === 'update'): ?>
-
-            <h2>Update User</h2>
-
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-
-                <p>
-                    <label>Email</label>
-                    <br>
-                    <input
-                        type="email"
-                        name="user_email"
-                        value="<?= htmlspecialchars($user['user_email']) ?>"
-                        required
-                    >
-                </p>
-
-                <p>
-                    <label>Username</label>
-                    <br>
-                    <input
-                        type="text"
-                        name="user_username"
-                        value="<?= htmlspecialchars($user['user_username']) ?>"
-                        required
-                    >
-                </p>
-
-                <p>
-                    <label>Password</label>
-                    <br>
-                    <input type="password" name="user_password" placeholder="Leave blank to keep current password">
-                </p>
-
-                <p>
-                    <label>Role</label>
-                    <br>
-                    <select name="user_role" required>
-                        <option value="user"    <?= $user['user_role'] === 'user'    ? 'selected' : '' ?>>User</option>
-                        <option value="manager" <?= $user['user_role'] === 'manager' ? 'selected' : '' ?>>Manager</option>
-                        <option value="admin"   <?= $user['user_role'] === 'admin'   ? 'selected' : '' ?>>Admin</option>
-                    </select>
-                </p>
-
-                <button type="submit">Update</button>
-
-                <a href="users.php?section=users">Cancel</a>
-            </form>
-        <?php elseif ($action === 'delete'): ?>
-
-            <h2>Confirm User Deletion</h2>
-
-            <p>
-                You are about to permanently delete the following user:
-            </p>
-
-            <table border="1" cellpadding="8">
-                <tr>
-                    <th>ID</th>
-                    <td><?= htmlspecialchars($userToDelete['user_id']) ?></td>
-                </tr>
-                <tr>
-                    <th>Email</th>
-                    <td><?= htmlspecialchars($userToDelete['user_email']) ?></td>
-                </tr>
-                <tr>
-                    <th>Username</th>
-                    <td><?= htmlspecialchars($userToDelete['user_username']) ?></td>
-                </tr>
-                <tr>
-                    <th>Role</th>
-                    <td><?= htmlspecialchars($userToDelete['user_role']) ?></td>
-                </tr>
-            </table>
-
-            <p style="color: red;">
-                <strong>Warning:</strong> This action cannot be undone.
-            </p>
-
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-
-                <p>
-                    <label>Enter your admin password to confirm</label>
-                    <br>
-                    <input type="password" name="admin_password" required autofocus>
-                </p>
-
-                <button type="submit" onclick="return confirm('Permanently delete this user?');">
-                    Delete User
-                </button>
-
-                <a href="users.php?section=users">Cancel</a>
-            </form>
-
-        <?php elseif ($action === 'reset_password'): ?>
-
-            <h2>Reset Password</h2>
-
-            <p>
-                Resetting password for
-                <strong><?= htmlspecialchars($user['user_email']) ?></strong>
-            </p>
-
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-
-                <p>
-                    <label>New Password</label>
-                    <br>
-                    <input type="password" name="new_password" minlength="8" required>
-                </p>
-
-                <p>
-                    <label>Confirm New Password</label>
-                    <br>
-                    <input type="password" name="confirm_password" minlength="8" required>
-                </p>
-
-                <button type="submit">Reset Password</button>
-
-                <a href="users.php?section=users">Cancel</a>
-            </form>
-
-        <?php else: ?>
-
-            <table border="1" cellpadding="8">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Email</th>
-                        <th>Username</th>
-                        <th>Role</th>
-                        <th>Verified</th>
-                        <th>Created At</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($users as $user): ?>
-                        <tr>
-                            <td>
-                                <?= htmlspecialchars($user['user_id']) ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($user['user_email']) ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($user['user_username']) ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($user['user_role']) ?>
-                            </td>
-                            <td>
-                                <?php if ($user['user_verified']): ?>
-                                    <strong style="color: green;">Verified</strong>
-                                <?php else: ?>
-                                    <strong style="color: red;">Unverified</strong>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($user['user_created_at']) ?>
-                            </td>
-                            <td>
-                                <a href="users.php?section=users&action=update&id=<?= $user['user_id'] ?>">Edit</a>
-                                |
-                                <a href="users.php?section=users&action=reset_password&id=<?= $user['user_id'] ?>">Reset Password</a>
-                                |
-                                <?php if ($user['user_verified']): ?>
-                                    <a
-                                        href="users.php?section=users&action=unverify&id=<?= $user['user_id'] ?>"
-                                        onclick="return confirm('Unverify this user?');"
-                                    >
-                                        Unverify
-                                    </a>
-                                <?php else: ?>
-                                    <a
-                                        href="users.php?section=users&action=verify&id=<?= $user['user_id'] ?>"
-                                        onclick="return confirm('Verify this user?');"
-                                    >
-                                        Verify
-                                    </a>
-                                <?php endif; ?>
-                                |
-                                <a href="users.php?section=users&action=delete&id=<?= $user['user_id'] ?>">
-                                    Delete
-                                </a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+                <div class="card">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Email</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created At</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($users)): ?>
+                                <tr class="empty-row">
+                                    <td colspan="7">No users yet. Add one to get started.</td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($users as $u): ?>
+                                    <tr>
+                                        <td class="mono"><?= htmlspecialchars($u['user_id']) ?></td>
+                                        <td><?= htmlspecialchars($u['user_email']) ?></td>
+                                        <td><?= htmlspecialchars($u['user_username']) ?></td>
+                                        <td>
+                                            <span class="badge muted"><?= htmlspecialchars($u['user_role']) ?></span>
+                                        </td>
+                                        <td>
+                                            <?php if ($u['user_verified']): ?>
+                                                <span class="badge success">Verified</span>
+                                            <?php else: ?>
+                                                <span class="badge danger">Unverified</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="nowrap"><?= htmlspecialchars($u['user_created_at']) ?></td>
+                                        <td>
+                                            <div class="actions-cell">
+                                                <a href="users.php?section=users&action=update&id=<?= $u['user_id'] ?>" class="btn secondary small">
+                                                    <span class="material-icons" aria-hidden="true">edit</span>
+                                                    Edit
+                                                </a>
+                                                <a href="users.php?section=users&action=reset_password&id=<?= $u['user_id'] ?>" class="btn secondary small">
+                                                    <span class="material-icons" aria-hidden="true">lock_reset</span>
+                                                    Reset
+                                                </a>
+                                                <?php if ($u['user_verified']): ?>
+                                                    <a href="users.php?section=users&action=unverify&id=<?= $u['user_id'] ?>" class="btn secondary small"
+                                                       onclick="return confirm('Unverify this user?');">
+                                                        <span class="material-icons" aria-hidden="true">remove_moderator</span>
+                                                        Unverify
+                                                    </a>
+                                                <?php else: ?>
+                                                    <a href="users.php?section=users&action=verify&id=<?= $u['user_id'] ?>" class="btn secondary small"
+                                                       onclick="return confirm('Verify this user?');">
+                                                        <span class="material-icons" aria-hidden="true">verified_user</span>
+                                                        Verify
+                                                    </a>
+                                                <?php endif; ?>
+                                                <a href="users.php?section=users&action=delete&id=<?= $u['user_id'] ?>" class="btn danger small">
+                                                    <span class="material-icons" aria-hidden="true">delete</span>
+                                                    Delete
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
 
         <?php endif; ?>
 
-    <?php endif; ?>
+        <!--RESET REQUESTS SECTION-->
+        <?php if ($section === 'reset_requests'): ?>
 
-    <!--RESET REQUESTS SECTION-->
-    <?php if ($section === 'reset_requests'): ?>
+            <p class="results-count">
+                <?= count($resetRequests) ?> request<?= count($resetRequests) === 1 ? '' : 's' ?> total
+            </p>
 
-        <h1>Password Reset Requests</h1>
-
-        <?php if (empty($resetRequests)): ?>
-
-            <p>No password reset requests.</p>
-
-        <?php else: ?>
-
-            <table border="1" cellpadding="8">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Username</th>
-                        <th>Email</th>
-                        <th>Status</th>
-                        <th>Requested At</th>
-                        <th>Resolved At</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($resetRequests as $request): ?>
+            <div class="card">
+                <table>
+                    <thead>
                         <tr>
-                            <td>
-                                <?= htmlspecialchars($request['reset_request_id']) ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($request['user_username'] ?? '-') ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($request['user_email'] ?? '-') ?>
-                            </td>
-                            <td>
-                                <?php if ($request['reset_request_status'] === 'pending'): ?>
-                                    <strong style="color: orange;">Pending</strong>
-                                <?php else: ?>
-                                    <strong style="color: green;">Done</strong>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?= htmlspecialchars($request['reset_request_created_at']) ?>
-                            </td>
-                            <td>
-                                <?= $request['reset_request_resolved_at']
-                                    ? htmlspecialchars($request['reset_request_resolved_at'])
-                                    : '—' ?>
-                            </td>
-                            <td>
-                                <?php if ($request['reset_request_status'] === 'pending'): ?>
-
-                                    <a href="users.php?section=users&action=reset_password&id=<?= (int) $request['user_id'] ?>">
-                                        Reset Password
-                                    </a>
-
-                                    |
-
-                                    <a
-                                        href="users.php?section=reset_requests&action=dismiss&id=<?= (int) $request['reset_request_id'] ?>"
-                                        onclick="return confirm('Dismiss this reset request without changing the password?');"
-                                    >
-                                        Dismiss
-                                    </a>
-
-                                <?php else: ?>
-
-                                    <em>—</em>
-
-                                <?php endif; ?>
-                            </td>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Status</th>
+                            <th>Requested At</th>
+                            <th>Resolved At</th>
+                            <th style="text-align: right;">Actions</th>
                         </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-
+                    </thead>
+                    <tbody>
+                        <?php if (empty($resetRequests)): ?>
+                            <tr class="empty-row">
+                                <td colspan="7">No password reset requests.</td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($resetRequests as $request): ?>
+                                <tr>
+                                    <td class="mono"><?= htmlspecialchars($request['reset_request_id']) ?></td>
+                                    <td><?= htmlspecialchars($request['user_username'] ?? '-') ?></td>
+                                    <td><?= htmlspecialchars($request['user_email'] ?? '-') ?></td>
+                                    <td>
+                                        <?php if ($request['reset_request_status'] === 'pending'): ?>
+                                            <span class="badge warning">Pending</span>
+                                        <?php else: ?>
+                                            <span class="badge success">Done</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="nowrap"><?= htmlspecialchars($request['reset_request_created_at']) ?></td>
+                                    <td class="nowrap">
+                                        <?= $request['reset_request_resolved_at']
+                                            ? htmlspecialchars($request['reset_request_resolved_at'])
+                                            : '—' ?>
+                                    </td>
+                                    <td>
+                                        <div class="actions-cell">
+                                            <?php if ($request['reset_request_status'] === 'pending'): ?>
+                                                <a href="users.php?section=users&action=reset_password&id=<?= (int) $request['user_id'] ?>" class="btn secondary small">
+                                                    <span class="material-icons" aria-hidden="true">lock_reset</span>
+                                                    Reset Password
+                                                </a>
+                                                <a href="users.php?section=reset_requests&action=dismiss&id=<?= (int) $request['reset_request_id'] ?>" class="btn danger small"
+                                                   onclick="return confirm('Dismiss this reset request without changing the password?');">
+                                                    <span class="material-icons" aria-hidden="true">close</span>
+                                                    Dismiss
+                                                </a>
+                                            <?php else: ?>
+                                                <span style="color: var(--muted);">—</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php endif; ?>
 
-    <?php endif; ?>
-
+        <?php if (isset($_SESSION['alert'])): ?>
+            <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
+            <?php unset($_SESSION['alert']); ?>
+        <?php endif; ?>
+    </main>
 </body>
-
-<?php if (isset($_SESSION['alert'])): ?>
-
-    <script>
-        alert(<?= json_encode($_SESSION['alert']) ?>);
-    </script>
-
-    <?php unset($_SESSION['alert']); ?>
-
-<?php endif; ?>
-
 </html>
