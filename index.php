@@ -54,6 +54,8 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
 
                 if ($role === 'student') {
                     header('Location: ' . BASE_URL . '/student/');
+                }if ($role === 'faculty') {
+                    header('Location: ' . BASE_URL . '/faculty/');
                 } else {
                     header('Location: ' . BASE_URL . '/app/' . $role . '/');
                 }
