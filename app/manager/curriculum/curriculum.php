@@ -84,152 +84,597 @@ $assignedSubjects = $stmt->fetchAll();
 // Extract assigned IDs to hide them from the left panel on initial load
 $assignedIds = array_column($assignedSubjects, 'subject_id');
 
-// Group assigned subjects by Year and Semester
+// Group assigned subjects by Year and Semester, and compute unit totals
 $groupedSubjects = [];
+$semesterUnits = [];
 foreach ($assignedSubjects as $row) {
     $key = $row['year_level'] . ' - ' . $row['semester'];
     $groupedSubjects[$key][] = $row;
+    $semesterUnits[$key] = ($semesterUnits[$key] ?? 0) + (float) $row['subject_units'];
 }
 
 $yearLevels = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
-$semesters = ['1st Semester', '2nd Semester', 'Summer'];
+$regularSemesters = ['1st Semester', '2nd Semester'];
+$summerSemester = 'Summer';
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($curriculum['curriculum_name']) ?> - Curriculum</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
     <style>
-        .layout-wrapper { display: flex; gap: 20px; align-items: flex-start; }
-        .left-panel { flex: 0 0 350px; background: #f9f9f9; padding: 15px; border: 1px solid #ccc; position: sticky; top: 20px; }
-        .right-panel { flex: 1; overflow-x: auto; }
-        
-        .eos-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-        .eos-table th, .eos-table td { border: 1px solid #000; padding: 8px; text-align: left; font-size: 0.9em; }
-        .eos-header { background-color: #8cc63f; text-align: center; font-weight: bold; }
-        
-        .subject-search { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
-        .subject-list-container { max-height: 400px; overflow-y: auto; border: 1px solid #ccc; background: #fff; margin-bottom: 15px; }
-        .subject-item { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 0.9em; }
-        .subject-item:hover { background: #f0f0f0; }
-        .subject-item input { margin-right: 10px; cursor: pointer; }
-        
-        .semester-container { display: flex; gap: 15px; margin-bottom: 20px; }
-        .semester-col { flex: 1; min-width: 250px; }
-        .btn-remove { background: none; border: none; color: red; font-size: 1.2em; cursor: pointer; font-weight: bold; text-decoration: none; }
-        .btn-remove:hover { color: darkred; }
+        :root {
+            --bg: #f5f5f5;
+            --surface: #ffffff;
+            --text: #212121;
+            --muted: #757575;
+            --primary: #1976d2;
+            --danger: #d32f2f;
+            --border: #e0e0e0;
+            --shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+            --radius: 8px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        .app-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .app-bar h1 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .app-bar h1 span.title {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .app-bar a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--primary);
+            text-decoration: none;
+            font-size: .875rem;
+            flex-shrink: 0;
+        }
+
+        .app-bar a:hover { text-decoration: underline; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
+        .app-bar .material-icons { font-size: 20px; }
+
+        main {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 24px 20px 48px;
+        }
+
+        .layout-wrapper {
+            display: grid;
+            grid-template-columns: 340px minmax(0, 1fr);
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font: inherit;
+            font-size: .875rem;
+            cursor: pointer;
+            border: none;
+            border-radius: var(--radius);
+            padding: 8px 16px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            transition: opacity .15s ease;
+        }
+
+        .btn:hover { opacity: .9; }
+        .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+        .btn.block { width: 100%; }
+
+        .btn .material-icons { font-size: 18px; }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: transparent;
+            border-radius: 50%;
+            cursor: pointer;
+            color: var(--muted);
+            transition: background .15s ease, color .15s ease;
+        }
+
+        .icon-btn:hover { background: #fdecea; color: var(--danger); }
+        .icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+        .icon-btn .material-icons { font-size: 18px; }
+
+        /* Left panel */
+        .left-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+            position: sticky;
+            top: 76px;
+        }
+
+        .left-panel h2 {
+            font-size: 1rem;
+            font-weight: 500;
+            margin: 0 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .left-panel h2 .material-icons { font-size: 20px; color: var(--primary); }
+
+        .field { margin-bottom: 14px; }
+
+        .field label {
+            display: block;
+            font-size: .8125rem;
+            font-weight: 500;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .field select,
+        .field input[type="text"] {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .field select:focus,
+        .field input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .subject-list-container {
+            max-height: 360px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            margin-bottom: 14px;
+        }
+
+        .subject-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            font-size: .8125rem;
+            transition: background .1s ease;
+        }
+
+        .subject-item:last-child { border-bottom: none; }
+        .subject-item:hover { background: var(--bg); }
+        .subject-item input { cursor: pointer; flex-shrink: 0; }
+
+        .subject-item .code {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .subject-item .title {
+            color: var(--muted);
+            font-size: .75rem;
+        }
+
+        /* Right panel */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 0;
+        }
+
+        .year-block {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .year-block h2 {
+            font-size: 1rem;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text);
+        }
+
+        .year-block h2 .material-icons { font-size: 20px; color: var(--primary); }
+
+        /* Regular semesters: 2-up grid */
+        .semester-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+        }
+
+        /* Summer: full-width row below the two semesters */
+        .summer-row {
+            margin-top: 4px;
+        }
+
+        .summer-row .semester-card {
+            border-left: 3px solid #f57c00;
+        }
+
+        .summer-row .card-head {
+            color: #e65100;
+            background: #fff8f0;
+        }
+
+        .semester-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .semester-card .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: .8125rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            background: #fafafa;
+        }
+
+        .unit-total {
+            font-size: .75rem;
+            font-weight: 600;
+            color: var(--primary);
+            background: #e7f1ff;
+            padding: 2px 8px;
+            border-radius: 999px;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .summer-row .unit-total {
+            color: #e65100;
+            background: #fff3e0;
+        }
+
+        .eos-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .8125rem;
+        }
+
+        .eos-table thead th {
+            text-align: left;
+            padding: 10px 16px;
+            font-weight: 500;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .eos-table thead th:last-child { text-align: right; }
+
+        .eos-table tbody td {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        .eos-table tbody tr:last-child td { border-bottom: none; }
+
+        .eos-table tbody td .code { font-weight: 600; white-space: nowrap; }
+        .eos-table tbody td:last-child { text-align: right; }
+
+        .eos-table tfoot td {
+            padding: 10px 16px;
+            font-size: .8125rem;
+            font-weight: 600;
+            background: #fafafa;
+            border-top: 1px solid var(--border);
+        }
+
+        .eos-table tfoot td:last-child { text-align: right; }
+
+        .semester-empty {
+            padding: 16px;
+            font-size: .8125rem;
+            color: var(--muted);
+            text-align: center;
+            font-style: italic;
+        }
+
+        .empty-state {
+            background: var(--surface);
+            border: 1px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 48px 24px;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .empty-state .material-icons {
+            font-size: 40px;
+            color: #bdbdbd;
+            display: block;
+            margin: 0 auto 8px;
+        }
+
+        @media (max-width: 900px) {
+            .layout-wrapper { grid-template-columns: 1fr; }
+            .left-panel { position: static; }
+        }
     </style>
 </head>
 <body>
-    <h1>Curriculum: <?= htmlspecialchars($curriculum['curriculum_name']) ?></h1>
-    <nav>
-        <a href="index.php">Back to Curriculums</a>
-    </nav>
-    <hr>
 
-    <div class="layout-wrapper">
-        
-        <!-- LEFT PANEL: Selection Form -->
-        <div class="left-panel">
-            <h3>Add Subjects</h3>
-            <form method="POST" action="curriculum.php?id=<?= $curriculumId ?>&action=add_bulk">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-                
-                <label><strong>Year Level:</strong></label><br>
-                <select name="year_level" required style="width: 100%; margin-bottom: 10px; padding: 5px;">
-                    <?php foreach ($yearLevels as $year): ?>
-                        <option value="<?= $year ?>"><?= $year ?></option>
-                    <?php endforeach; ?>
-                </select>
+    <header class="app-bar">
+        <h1>
+            <span class="material-icons" aria-hidden="true">account_tree</span>
+            <span class="title"><?= htmlspecialchars($curriculum['curriculum_name']) ?></span>
+        </h1>
+        <a href="index.php">
+            <span class="material-icons" aria-hidden="true">arrow_back</span>
+            Back to Curriculums
+        </a>
+    </header>
 
-                <label><strong>Semester:</strong></label><br>
-                <select name="semester" required style="width: 100%; margin-bottom: 15px; padding: 5px;">
-                    <?php foreach ($semesters as $sem): ?>
-                        <option value="<?= $sem ?>"><?= $sem ?></option>
-                    <?php endforeach; ?>
-                </select>
+    <main>
+        <div class="layout-wrapper">
 
-                <label><strong>Select Subjects:</strong></label>
-                <input type="text" id="subjectSearch" class="subject-search" placeholder="Search subject code or title..." onkeyup="debounceFilter()">
-                
-                <div class="subject-list-container" id="availableSubjects">
-                    <?php foreach ($allSubjects as $sub): 
-                        // Hide subjects that are already in the curriculum
-                        $isAssigned = in_array($sub['subject_id'], $assignedIds);
-                        $displayStyle = $isAssigned ? 'display: none;' : 'display: flex;';
-                    ?>
-                        <!-- Added data-assigned attribute for JS logic -->
-                        <label class="subject-item" id="subject-item-<?= $sub['subject_id'] ?>" data-assigned="<?= $isAssigned ? 'true' : 'false' ?>" style="<?= $displayStyle ?>">
-                            <input type="checkbox" name="subject_ids[]" value="<?= $sub['subject_id'] ?>">
-                            <?= htmlspecialchars($sub['subject_code'] . ' - ' . $sub['subject_title']) ?>
-                        </label>
-                    <?php endforeach; ?>
-                </div>
+            <!-- LEFT PANEL: Selection Form -->
+            <aside class="left-panel">
+                <h2>
+                    <span class="material-icons" aria-hidden="true">playlist_add</span>
+                    Add Subjects
+                </h2>
 
-                <button type="submit" style="width: 100%; padding: 10px;">Add Selected Subjects</button>
-            </form>
-        </div>
+                <form method="POST" action="curriculum.php?id=<?= $curriculumId ?>&action=add_bulk">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
 
-        <!-- RIGHT PANEL: EOS Output -->
-        <div class="right-panel">
-            <?php if (empty($groupedSubjects)): ?>
-                <p>No subjects assigned to this curriculum yet.</p>
-            <?php else: ?>
-                <?php foreach ($yearLevels as $year): ?>
-                    <?php 
-                        $hasSubjects = false;
-                        foreach ($semesters as $sem) {
-                            if (!empty($groupedSubjects[$year . ' - ' . $sem])) {
-                                $hasSubjects = true; break;
-                            }
-                        }
-                        if (!$hasSubjects) continue;
-                    ?>
-
-                    <h2><?= $year ?></h2>
-                    <div class="semester-container">
-                        
-                        <?php foreach ($semesters as $sem): 
-                            $groupKey = $year . ' - ' . $sem;
-                            $subjectsList = $groupedSubjects[$groupKey] ?? [];
-                            
-                            if (empty($subjectsList)) continue; 
-                        ?>
-                            <div class="semester-col">
-                                <table class="eos-table">
-                                    <thead>
-                                        <tr>
-                                            <th colspan="4" class="eos-header"><?= $sem ?></th>
-                                        </tr>
-                                        <tr>
-                                            <th>Code</th>
-                                            <th>Title</th>
-                                            <th>Units</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($subjectsList as $sub): ?>
-                                            <tr id="row-<?= $sub['subject_id'] ?>">
-                                                <td><?= htmlspecialchars($sub['subject_code']) ?></td>
-                                                <td><?= htmlspecialchars($sub['subject_title']) ?></td>
-                                                <td><?= htmlspecialchars($sub['subject_units']) ?></td>
-                                                <td>
-                                                    <button class="btn-remove" onclick="removeSubject(<?= $sub['subject_id'] ?>)">&times;</button>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        <?php endforeach; ?>
-                        
+                    <div class="field">
+                        <label for="year_level">Year Level</label>
+                        <select id="year_level" name="year_level" required>
+                            <?php foreach ($yearLevels as $year): ?>
+                                <option value="<?= $year ?>"><?= $year ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
-                <?php endforeach; ?>
-            <?php endif; ?>
+
+                    <div class="field">
+                        <label for="semester">Semester</label>
+                        <select id="semester" name="semester" required>
+                            <?php foreach ($regularSemesters as $sem): ?>
+                                <option value="<?= $sem ?>"><?= $sem ?></option>
+                            <?php endforeach; ?>
+                            <option value="<?= $summerSemester ?>"><?= $summerSemester ?></option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="subjectSearch">Select Subjects</label>
+                        <input type="text" id="subjectSearch" placeholder="Search code or title..." onkeyup="debounceFilter()">
+                    </div>
+
+                    <div class="subject-list-container" id="availableSubjects">
+                        <?php foreach ($allSubjects as $sub): 
+                            $isAssigned = in_array($sub['subject_id'], $assignedIds);
+                            $displayStyle = $isAssigned ? 'display: none;' : 'display: flex;';
+                        ?>
+                            <label class="subject-item" id="subject-item-<?= $sub['subject_id'] ?>" data-assigned="<?= $isAssigned ? 'true' : 'false' ?>" style="<?= $displayStyle ?>">
+                                <input type="checkbox" name="subject_ids[]" value="<?= $sub['subject_id'] ?>">
+                                <span>
+                                    <span class="code"><?= htmlspecialchars($sub['subject_code']) ?></span><br>
+                                    <span class="title"><?= htmlspecialchars($sub['subject_title']) ?></span>
+                                </span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <button type="submit" class="btn block">
+                        <span class="material-icons" aria-hidden="true">add</span>
+                        Add Selected Subjects
+                    </button>
+                </form>
+            </aside>
+
+            <!-- RIGHT PANEL: EOS Output -->
+            <section class="right-panel">
+                <?php if (empty($groupedSubjects)): ?>
+                    <div class="empty-state">
+                        <span class="material-icons" aria-hidden="true">list_alt</span>
+                        No subjects assigned to this curriculum yet.<br>
+                        Use the panel on the left to add subjects.
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($yearLevels as $year): ?>
+                        <?php 
+                            $hasSubjects = false;
+                            foreach (array_merge($regularSemesters, [$summerSemester]) as $sem) {
+                                if (!empty($groupedSubjects[$year . ' - ' . $sem])) {
+                                    $hasSubjects = true; break;
+                                }
+                            }
+                            if (!$hasSubjects) continue;
+
+                            $summerKey = $year . ' - ' . $summerSemester;
+                            $summerList = $groupedSubjects[$summerKey] ?? [];
+                        ?>
+
+                        <div class="year-block">
+                            <h2>
+                                <span class="material-icons" aria-hidden="true">calendar_month</span>
+                                <?= $year ?>
+                            </h2>
+
+                            <!-- Regular semesters side-by-side -->
+                            <div class="semester-grid">
+                                <?php foreach ($regularSemesters as $sem): 
+                                    $groupKey = $year . ' - ' . $sem;
+                                    $subjectsList = $groupedSubjects[$groupKey] ?? [];
+                                    if (empty($subjectsList)) continue; 
+                                    $units = $semesterUnits[$groupKey] ?? 0;
+                                ?>
+                                    <div class="semester-card">
+                                        <div class="card-head">
+                                            <span><?= $sem ?></span>
+                                            <span class="unit-total" id="units-<?= htmlspecialchars($year . '-' . $sem) ?>">
+                                                <?= rtrim(rtrim(number_format($units, 1), '0'), '.') ?> units
+                                            </span>
+                                        </div>
+                                        <table class="eos-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Code</th>
+                                                    <th>Title</th>
+                                                    <th>Units</th>
+                                                    <th>Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <?php foreach ($subjectsList as $sub): ?>
+                                                    <tr id="row-<?= $sub['subject_id'] ?>">
+                                                        <td class="code"><?= htmlspecialchars($sub['subject_code']) ?></td>
+                                                        <td><?= htmlspecialchars($sub['subject_title']) ?></td>
+                                                        <td><?= htmlspecialchars($sub['subject_units']) ?></td>
+                                                        <td>
+                                                            <button type="button" class="icon-btn" aria-label="Remove subject"
+                                                                    onclick="removeSubject(<?= $sub['subject_id'] ?>)">
+                                                                <span class="material-icons" aria-hidden="true">close</span>
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                            <tfoot>
+                                                <tr>
+                                                    <td colspan="2">Total Units</td>
+                                                    <td colspan="2"><?= rtrim(rtrim(number_format($units, 1), '0'), '.') ?></td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+
+                            <!-- Summer: full width below the two semesters -->
+                            <?php if (!empty($summerList)): 
+                                $units = $semesterUnits[$summerKey] ?? 0;
+                            ?>
+                                <div class="summer-row">
+                                    <div class="semester-card">
+                                        <div class="card-head">
+                                            <span><?= $summerSemester ?></span>
+                                            <span class="unit-total">
+                                                <?= rtrim(rtrim(number_format($units, 1), '0'), '.') ?> units
+                                            </span>
+                                        </div>
+                                        <table class="eos-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Code</th>
+                                                    <th>Title</th>
+                                                    <th>Units</th>
+                                                    <th>Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <?php foreach ($summerList as $sub): ?>
+                                                    <tr id="row-<?= $sub['subject_id'] ?>">
+                                                        <td class="code"><?= htmlspecialchars($sub['subject_code']) ?></td>
+                                                        <td><?= htmlspecialchars($sub['subject_title']) ?></td>
+                                                        <td><?= htmlspecialchars($sub['subject_units']) ?></td>
+                                                        <td>
+                                                            <button type="button" class="icon-btn" aria-label="Remove subject"
+                                                                    onclick="removeSubject(<?= $sub['subject_id'] ?>)">
+                                                                <span class="material-icons" aria-hidden="true">close</span>
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                            <tfoot>
+                                                <tr>
+                                                    <td colspan="2">Total Units</td>
+                                                    <td colspan="2"><?= rtrim(rtrim(number_format($units, 1), '0'), '.') ?></td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </section>
         </div>
-    </div>
+
+        <?php if (isset($_SESSION['alert'])): ?>
+            <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
+            <?php unset($_SESSION['alert']); ?>
+        <?php endif; ?>
+    </main>
 
     <script>
         // --- DEBOUNCE FUNCTION ---
@@ -248,31 +693,17 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
             const items = document.querySelectorAll('.subject-item');
 
             items.forEach(item => {
-                // Skip items without checkboxes (just in case)
                 const checkbox = item.querySelector('input[type="checkbox"]');
                 if (!checkbox) return;
 
-                // Check if this subject is already assigned using the data attribute
                 const isAssigned = item.getAttribute('data-assigned') === 'true';
-
                 if (isAssigned) {
-                    item.style.display = 'none'; // Assigned items remain hidden
+                    item.style.display = 'none';
                     return;
                 }
 
                 const text = item.textContent || item.innerText;
-
-                // If the search bar is empty, show all unassigned items
-                if (filter === '') {
-                    item.style.display = 'flex';
-                } 
-                // Otherwise, filter based on the search query
-                else if (text.toUpperCase().indexOf(filter) > -1) {
-                    item.style.display = 'flex';
-                } 
-                else {
-                    item.style.display = 'none';
-                }
+                item.style.display = (filter === '' || text.toUpperCase().indexOf(filter) > -1) ? 'flex' : 'none';
             });
         }
 
@@ -286,20 +717,40 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
                 .then(response => response.json())
                 .then(data => {
                     if (data.status === 'success') {
-                        // 1. Remove the row from the right-side table
                         const row = document.getElementById(`row-${subjectId}`);
-                        if (row) row.remove();
+                        let unitsToRemove = 0;
+                        if (row) {
+                            unitsToRemove = parseFloat(row.children[2].textContent) || 0;
 
-                        // 2. Add the subject back to the left-side list
+                            const card = row.closest('.semester-card');
+                            row.remove();
+
+                            // Update the card's unit total (header chip + footer row)
+                            if (card) {
+                                const chip = card.querySelector('.unit-total');
+                                const footCell = card.querySelector('tfoot td:last-child');
+                                const currentUnits = parseFloat((chip ? chip.textContent : '0').replace(/[^\d.]/g, '')) || 0;
+                                const newUnits = Math.max(0, currentUnits - unitsToRemove);
+                                const formatted = newUnits.toFixed(1).replace(/\.0$/, '');
+
+                                if (chip) chip.textContent = formatted + ' units';
+                                if (footCell) footCell.textContent = formatted;
+                            }
+
+                            if (card && !card.querySelector('tbody tr')) {
+                                const tb = card.querySelector('tbody');
+                                if (tb) {
+                                    const tr = document.createElement('tr');
+                                    tr.innerHTML = '<td colspan="4" class="semester-empty">No subjects</td>';
+                                    tb.appendChild(tr);
+                                }
+                            }
+                        }
+
                         const subjectItem = document.getElementById(`subject-item-${subjectId}`);
                         if (subjectItem) {
-                            // Mark as unassigned
                             subjectItem.setAttribute('data-assigned', 'false');
-                            
-                            // Reset the search bar so the item is visible
                             document.getElementById('subjectSearch').value = '';
-                            
-                            // Force the item to display and uncheck it
                             subjectItem.style.display = 'flex';
                             subjectItem.querySelector('input[type="checkbox"]').checked = false;
                         }
@@ -313,10 +764,5 @@ $semesters = ['1st Semester', '2nd Semester', 'Summer'];
                 });
         }
     </script>
-
-    <?php if (isset($_SESSION['alert'])): ?>
-        <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
-        <?php unset($_SESSION['alert']); ?>
-    <?php endif; ?>
 </body>
 </html>
