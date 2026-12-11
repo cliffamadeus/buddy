@@ -169,7 +169,7 @@ if ($student && $student['curriculum_id']) {
             background: #f8f9fa; 
             padding: 15px; 
             border: 1px solid #ddd; 
-            border-radius: 6px; 
+              
             gap: 20px;
         }
 
@@ -178,7 +178,7 @@ if ($student && $student['curriculum_id']) {
             color: white;
             text-decoration: none;
             padding: 8px 15px;
-            border-radius: 4px;
+             
             font-size: 14px;
             font-weight: bold;
             white-space: nowrap;
@@ -186,28 +186,28 @@ if ($student && $student['curriculum_id']) {
         .btn-back:hover { background-color: #5a6268; }
 
         .curriculum-selector { display: flex; align-items: center; gap: 10px; flex-grow: 1; }
-        .curriculum-selector select { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; max-width: 300px; }
+        .curriculum-selector select { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc;   max-width: 300px; }
         
         .student-search-container { display: flex; align-items: center; gap: 10px; }
-        .student-search-container input { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; width: 250px; }
-        .student-search-container button { padding: 8px 12px; font-size: 14px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 4px; }
+        .student-search-container input { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc;   width: 250px; }
+        .student-search-container button { padding: 8px 12px; font-size: 14px; cursor: pointer; background: #007bff; color: white; border: none;   }
         
         .eos-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 14px; table-layout: fixed; }
         .eos-table th, .eos-table td { border: 1px solid #ccc; padding: 8px; text-align: center; }
         .eos-table th { background-color: #8cc63f; color: white; font-weight: bold; }
-        .grade-input { width: 90%; padding: 8px; font-size: 16px; text-align: center; border: 2px solid #007bff; border-radius: 4px; font-weight: bold; box-sizing: border-box; }
+        .grade-input { width: 90%; padding: 8px; font-size: 16px; text-align: center; border: 2px solid #007bff;   font-weight: bold; box-sizing: border-box; }
         .grade-input:focus { outline: none; border-color: #0056b3; background-color: #eef7ff; }
         .status-passed { color: green; font-weight: bold; }
         .status-failed { color: red; font-weight: bold; }
         .status-inc { color: blue; font-weight: bold; }
         .status-ungraded { color: #666; font-style: italic; }
-        .fab { position: fixed; bottom: 30px; right: 30px; background-color: #007bff; color: white; border: none; border-radius: 50px; padding: 15px 30px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; }
+        .fab { position: fixed; bottom: 30px; right: 30px; background-color: #007bff; color: white; border: none;   padding: 15px 30px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 1000; }
         .fab:hover { background-color: #0056b3; }
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
-        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align: center; }
+        .modal-content { background: white; padding: 20px;   width: 90%; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); text-align: center; }
         .modal-content h3 { margin-top: 0; }
         .modal-actions { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
-        .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; }
+        .btn { padding: 10px 20px; border: none;   cursor: pointer; font-size: 14px; font-weight: bold; }
         .btn-secondary { background: #ccc; color: #333; }
         .btn-primary { background: #28a745; color: white; }
         .blank-state { text-align: center; padding: 50px; color: #666; font-size: 18px; }

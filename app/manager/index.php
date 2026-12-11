@@ -63,7 +63,7 @@ requireCsrfToken();
             font: inherit;
             cursor: pointer;
             border: none;
-            border-radius: var(--radius);
+             
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
@@ -91,7 +91,7 @@ requireCsrfToken();
             display: block;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             padding: 20px;
             text-decoration: none;
             color: inherit;

@@ -126,7 +126,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         .profile-card { 
             background: #fff; 
             border: 1px solid #ccc; 
-            border-radius: 8px; 
+              
             padding: 30px; 
             box-shadow: 0 2px 4px rgba(0,0,0,0.05);
             overflow-y: auto;
@@ -145,7 +145,7 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         .profile-image-container {
             width: 100px;
             height: 100px;
-            border-radius: 50%;
+             
             overflow: hidden;
             border: 3px solid #eee;
             flex-shrink: 0;
@@ -176,9 +176,9 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         .detail-value { font-size: 15px; color: #333; }
 
         .badge-container { display: flex; flex-wrap: wrap; gap: 8px; }
-        .badge { background: #e7f1ff; color: #0056b3; padding: 5px 10px; border-radius: 4px; font-size: 13px; font-weight: bold; border: 1px solid #b8daff; }
+        .badge { background: #e7f1ff; color: #0056b3; padding: 5px 10px;   font-size: 13px; font-weight: bold; border: 1px solid #b8daff; }
 
-        .btn { padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
+        .btn { padding: 8px 15px; border: none;   cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
         .btn-primary { background-color: #007bff; color: white; }
         .btn-primary:hover { background-color: #0056b3; }
         .btn-secondary { background-color: #6c757d; color: white; }
@@ -188,13 +188,13 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; color: #555; }
-        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc;   box-sizing: border-box; font-size: 14px; }
         .form-row { display: flex; gap: 15px; }
         .form-row .form-group { flex: 1; }
         
         .action-bar { margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; display: flex; gap: 10px; }
         
-        .alert-warning { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 15px; border-radius: 4px; margin-bottom: 20px; font-weight: bold; }
+        .alert-warning { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 15px;   margin-bottom: 20px; font-weight: bold; }
     </style>
 </head>
 <body>

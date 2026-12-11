@@ -147,7 +147,7 @@ $totalSubjectCount = count($subjects ?? []);
         }
 
         .controls { display: flex; gap: 10px; margin: 0; }
-        select { padding: 8px 12px; font-size: 14px; border: 1px solid var(--border); border-radius: 4px; }
+        select { padding: 8px 12px; font-size: 14px; border: 1px solid var(--border);   }
 
         .layout {
             flex: 1;
@@ -166,7 +166,7 @@ $totalSubjectCount = count($subjects ?? []);
             display: flex;
             flex-direction: column;
             background: var(--surface);
-            border-radius: 8px;
+             
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
             padding: 16px;
         }
@@ -189,7 +189,7 @@ $totalSubjectCount = count($subjects ?? []);
             border: 1px solid var(--primary);
             background: var(--surface);
             color: var(--primary);
-            border-radius: 4px;
+             
             font-size: 13px;
             font-weight: 500;
             cursor: pointer;
@@ -198,7 +198,7 @@ $totalSubjectCount = count($subjects ?? []);
         .btn-solid { background: var(--primary); color: #fff; }
         .btn-solid:hover { background: var(--primary-dark); }
 
-        .stats-bar { display: flex; gap: 20px; background: #e3f2fd; padding: 10px 14px; border-radius: 4px; margin: 6px 0 12px 0; flex-wrap: wrap; }
+        .stats-bar { display: flex; gap: 20px; background: #e3f2fd; padding: 10px 14px;   margin: 6px 0 12px 0; flex-wrap: wrap; }
         .stat { font-size: 14px; font-weight: 500; }
         .stat span { font-weight: bold; font-size: 16px; }
 
@@ -208,7 +208,7 @@ $totalSubjectCount = count($subjects ?? []);
             font-weight: bold;
             background: #eeeeee;
             padding: 6px 12px;
-            border-radius: 4px 4px 0 0;
+             
             border: 1px solid var(--border);
             border-bottom: none;
             display: flex;
@@ -231,13 +231,13 @@ $totalSubjectCount = count($subjects ?? []);
         .eligible-section { margin-bottom: 18px; }
         .eligible-title { font-size: 15px; font-weight: bold; color: var(--primary); margin-bottom: 10px; border-bottom: 2px solid var(--primary); padding-bottom: 5px; }
         
-        .subject-card { background: var(--eligible-bg); padding: 10px 12px; border-radius: 4px; margin-bottom: 8px; border-left: 4px solid var(--primary); }
+        .subject-card { background: var(--eligible-bg); padding: 10px 12px;   margin-bottom: 8px; border-left: 4px solid var(--primary); }
         .subject-card.retake { background: #fff3cd; border-left-color: #ffc107; }
         
         .subject-header { display: flex; justify-content: space-between; font-weight: bold; font-size: 14px; margin-bottom: 4px; }
         .subject-desc { font-size: 12px; color: var(--text-muted); }
         
-        .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
+        .badge { display: inline-block; padding: 2px 6px;   font-size: 10px; font-weight: bold; text-transform: uppercase; }
         .badge-core { background: #ffecb3; color: #ff8f00; }
         .badge-major { background: #bbdefb; color: #1565c0; }
         .badge-gen { background: #e0e0e0; color: #616161; }
@@ -262,7 +262,7 @@ $totalSubjectCount = count($subjects ?? []);
     <div class="page-header">
         <div>
             <h2 style="margin: 0 0 5px 0;">Course Plan Simulator</h2>
-            <a href="index.php" style="color: var(--primary); text-decoration: none; font-size: 14px;">&larr; Back to Students</a>
+            <a href="index.php" style="color: var(--primary); text-decoration: none; font-size: 14px;">&larr; Back to Curriculum</a>
         </div>
         <form method="GET" class="controls">
             <select name="curriculum_id" onchange="this.form.submit()">

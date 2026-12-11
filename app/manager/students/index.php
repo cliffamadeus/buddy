@@ -141,7 +141,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .app-bar a:hover { text-decoration: underline; }
-        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px;   }
 
         .app-bar .material-icons { font-size: 20px; }
 
@@ -165,7 +165,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             font: inherit;
             cursor: pointer;
             border: none;
-            border-radius: var(--radius);
+             
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
@@ -193,7 +193,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             gap: 12px;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 16px;
             margin-bottom: 20px;
@@ -221,7 +221,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             font: inherit;
             padding: 8px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }
@@ -246,7 +246,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             color: var(--muted);
             text-decoration: none;
             padding: 8px;
-            border-radius: var(--radius);
+             
         }
 
         .filters .clear:hover { background: var(--bg); }
@@ -261,7 +261,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         .card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             overflow-x: auto;
         }
@@ -307,7 +307,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         .form-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 24px;
             max-width: 640px;
@@ -350,7 +350,7 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             font: inherit;
             padding: 10px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }

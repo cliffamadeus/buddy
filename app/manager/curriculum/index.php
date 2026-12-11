@@ -106,7 +106,7 @@ if ($action === 'delete' && $curriculumId > 0) {
         }
 
         .app-bar a:hover { text-decoration: underline; }
-        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px;   }
 
         .app-bar .material-icons { font-size: 20px; }
 
@@ -125,7 +125,7 @@ if ($action === 'delete' && $curriculumId > 0) {
             font-size: .875rem;
             cursor: pointer;
             border: none;
-            border-radius: var(--radius);
+             
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
@@ -183,7 +183,7 @@ if ($action === 'delete' && $curriculumId > 0) {
         .card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             overflow-x: auto;
         }
@@ -233,7 +233,7 @@ if ($action === 'delete' && $curriculumId > 0) {
         .form-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 24px;
             max-width: 560px;
@@ -263,7 +263,7 @@ if ($action === 'delete' && $curriculumId > 0) {
             font-size: .875rem;
             padding: 9px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }

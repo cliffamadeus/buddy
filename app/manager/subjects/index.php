@@ -235,7 +235,7 @@ if ($action !== 'create' && $action !== 'update') {
         }
 
         .app-bar a:hover { text-decoration: underline; }
-        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px;   }
 
         .app-bar .material-icons { font-size: 20px; }
 
@@ -254,7 +254,7 @@ if ($action !== 'create' && $action !== 'update') {
             font-size: .875rem;
             cursor: pointer;
             border: none;
-            border-radius: var(--radius);
+             
             padding: 8px 16px;
             background: var(--primary);
             color: #fff;
@@ -317,7 +317,7 @@ if ($action !== 'create' && $action !== 'update') {
             font-size: .875rem;
             padding: 9px 12px 9px 38px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }
@@ -336,7 +336,7 @@ if ($action !== 'create' && $action !== 'update') {
             gap: 12px;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 16px;
             margin-bottom: 16px;
@@ -360,7 +360,7 @@ if ($action !== 'create' && $action !== 'update') {
             font-size: .875rem;
             padding: 8px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }
@@ -393,7 +393,7 @@ if ($action !== 'create' && $action !== 'update') {
         .card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             overflow-x: auto;
         }
@@ -430,7 +430,7 @@ if ($action !== 'create' && $action !== 'update') {
             font-weight: 600;
             letter-spacing: .03em;
             padding: 2px 8px;
-            border-radius: 999px;
+             
             white-space: nowrap;
         }
 
@@ -456,7 +456,7 @@ if ($action !== 'create' && $action !== 'update') {
         .chip-code {
             background: #e7f1ff;
             color: #0056b3;
-            border-radius: 4px;
+             
             padding: 2px 7px;
             font-size: .75rem;
             font-weight: 600;
@@ -468,7 +468,7 @@ if ($action !== 'create' && $action !== 'update') {
             background: transparent;
             color: var(--primary);
             border: 1px dashed var(--primary);
-            border-radius: 4px;
+             
             padding: 2px 7px;
             font: inherit;
             font-size: .75rem;
@@ -484,7 +484,7 @@ if ($action !== 'create' && $action !== 'update') {
 
         .chip-rule {
             display: inline-block;
-            border-radius: 4px;
+             
             padding: 2px 7px;
             font-size: .75rem;
             font-weight: 600;
@@ -505,7 +505,7 @@ if ($action !== 'create' && $action !== 'update') {
         .form-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             box-shadow: var(--shadow);
             padding: 24px;
             max-width: 960px;
@@ -554,7 +554,7 @@ if ($action !== 'create' && $action !== 'update') {
             font-size: .875rem;
             padding: 9px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }
@@ -599,7 +599,7 @@ if ($action !== 'create' && $action !== 'update') {
             font-size: .875rem;
             padding: 9px 12px;
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             background: var(--surface);
             color: var(--text);
         }
@@ -618,7 +618,7 @@ if ($action !== 'create' && $action !== 'update') {
             margin-top: 4px;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius);
+             
             max-height: 180px;
             overflow-y: auto;
             z-index: 1000;
@@ -649,7 +649,7 @@ if ($action !== 'create' && $action !== 'update') {
             background: #e7f1ff;
             color: #0056b3;
             padding: 4px 8px;
-            border-radius: 4px;
+             
             font-size: .75rem;
             font-weight: 500;
         }
