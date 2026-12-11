@@ -142,11 +142,9 @@ if ($action === 'delete' && $subjectId > 0) {
 }
 
 // LIST VIEW DATA
-// Prerequisites and rules are loaded once (instead of two queries per row),
-// and subjects get their default order: IT subjects first, then by code.
 $prereqsBySubject = [];
 $ruleBySubject = [];
-$maxVisiblePrereqs = 3; // chips shown before "+N more"
+$maxVisiblePrereqs = 3;
 
 if ($action !== 'create' && $action !== 'update') {
     $stmt = $pdo->query("
@@ -173,205 +171,565 @@ if ($action !== 'create' && $action !== 'update') {
     });
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Subjects Management</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
     <style>
-        html, body { height: 100%; margin: 0; overflow: hidden; font-family: sans-serif; background-color: #f4f6f8; }
-        .page-container { display: flex; flex-direction: column; height: 100vh; padding: 20px; box-sizing: border-box; }
-        
-        .header-area { flex-shrink: 0; margin-bottom: 15px; }
-        h1 { margin: 0 0 10px 0; font-size: 24px; color: #333; }
-        nav { margin-bottom: 15px; font-size: 14px; }
-        nav a { text-decoration: none; color: #007bff; }
-        nav a:hover { text-decoration: underline; }
+        :root {
+            --bg: #f5f5f5;
+            --surface: #ffffff;
+            --text: #212121;
+            --muted: #757575;
+            --primary: #1976d2;
+            --danger: #d32f2f;
+            --border: #e0e0e0;
+            --shadow: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+            --radius: 8px;
+        }
 
-        .top-actions { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 15px; border: 1px solid #ccc; border-radius: 6px; }
-        
-        .btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; }
-        .btn-primary { background-color: #007bff; color: white; }
-        .btn-primary:hover { background-color: #0056b3; }
-        .btn-secondary { background-color: #6c757d; color: white; }
-        .btn-secondary:hover { background-color: #5a6268; }
-        .btn-danger { background-color: #dc3545; color: white; }
-        .btn-danger:hover { background-color: #c82333; }
-        .btn-outline { background: #fff; color: #555; border: 1px solid #ccc; font-weight: 500; }
-        .btn-outline:hover { background: #f4f6f8; }
+        * { box-sizing: border-box; }
 
-        .search-input { padding: 8px 12px; width: 300px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        html, body { height: 100%; }
 
-        /* Sort + filter bar */
-        .filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px 15px; margin-top: 10px; }
-        .filter-field label { display: block; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4px; color: #777; margin-bottom: 3px; }
-        .filter-select { padding: 7px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; background: #fff; min-width: 130px; }
-        .filter-select.active { border-color: #007bff; background: #eef5ff; }
-        .filter-meta { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #666; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
 
-        .table-container { flex-grow: 1; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 6px; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { padding: 10px 15px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
-        th { background-color: #8cc63f; color: white; position: sticky; top: 0; z-index: 10; font-weight: bold; }
-        tr:hover { background-color: #f9f9f9; }
+        .app-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
 
-        /* Subject type badges */
-        .type-badge { display: inline-block; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 3px; border: 1px solid transparent; }
-        .type-core  { background: #fff3cd; color: #856404; border-color: #ffeeba; }
-        .type-major { background: #e3f2fd; color: #0056b3; border-color: #b8daff; }
-        .type-gen   { background: #f0f0f0; color: #666; border-color: #ddd; }
+        .app-bar h1 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
 
-        /* Prerequisites & Rules: same two-row layout for every subject */
-        .req-cell { display: flex; flex-direction: column; gap: 8px; min-width: 260px; }
+        .app-bar a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--primary);
+            text-decoration: none;
+            font-size: .875rem;
+        }
+
+        .app-bar a:hover { text-decoration: underline; }
+        .app-bar a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
+        .app-bar .material-icons { font-size: 20px; }
+
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px 48px;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font: inherit;
+            font-size: .875rem;
+            cursor: pointer;
+            border: none;
+            border-radius: var(--radius);
+            padding: 8px 16px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            transition: opacity .15s ease;
+        }
+
+        .btn:hover { opacity: .9; }
+        .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+        .btn.secondary {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        .btn.danger {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        .btn.small {
+            padding: 5px 10px;
+            font-size: .8125rem;
+        }
+
+        .btn .material-icons { font-size: 18px; }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .toolbar .spacer { flex: 1; }
+
+        .search-wrap {
+            position: relative;
+            flex: 1 1 260px;
+            max-width: 360px;
+        }
+
+        .search-wrap .material-icons {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: var(--muted);
+            pointer-events: none;
+        }
+
+        .search-wrap input {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 9px 12px 9px 38px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .search-wrap input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        /* Filters */
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .filters .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 150px;
+        }
+
+        .filters label {
+            font-size: .8125rem;
+            font-weight: 500;
+            color: var(--muted);
+        }
+
+        .filters select {
+            font: inherit;
+            font-size: .875rem;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .filters select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .filters select.active {
+            border-color: var(--primary);
+            background: #eef5ff;
+        }
+
+        .filters .filter-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-left: auto;
+        }
+
+        .results-count {
+            font-size: .875rem;
+            color: var(--muted);
+            margin: 0 0 12px;
+        }
+
+        /* Table card */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .875rem;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 12px 16px;
+            font-weight: 500;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        tbody td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background: #fafafa; }
+
+        .cell-code { font-weight: 600; white-space: nowrap; }
+
+        .type-badge {
+            display: inline-block;
+            font-size: .6875rem;
+            font-weight: 600;
+            letter-spacing: .03em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .type-core  { background: #fff3cd; color: #856404; }
+        .type-major { background: #e3f2fd; color: #0056b3; }
+        .type-gen   { background: #f0f0f0; color: #616161; }
+
+        /* Prereqs + rules */
+        .req-cell { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
         .req-row { display: flex; align-items: flex-start; gap: 10px; }
-        .req-label { flex: 0 0 62px; padding-top: 3px; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #888; }
+        .req-label {
+            flex: 0 0 56px;
+            padding-top: 3px;
+            font-size: .6875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--muted);
+        }
         .req-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-        .req-none { padding-top: 2px; font-size: 12px; color: #aaa; font-style: italic; }
+        .req-none { padding-top: 2px; font-size: .8125rem; color: #bdbdbd; font-style: italic; }
 
-        .chip-code { background: #e7f1ff; color: #0056b3; border: 1px solid #b8daff; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; cursor: help; white-space: nowrap; }
-        .chip-more { background: #fff; color: #007bff; border: 1px dashed #007bff; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .chip-code {
+            background: #e7f1ff;
+            color: #0056b3;
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: .75rem;
+            font-weight: 600;
+            cursor: help;
+            white-space: nowrap;
+        }
+
+        .chip-more {
+            background: transparent;
+            color: var(--primary);
+            border: 1px dashed var(--primary);
+            border-radius: 4px;
+            padding: 2px 7px;
+            font: inherit;
+            font-size: .75rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
         .chip-more:hover { background: #eef5ff; }
+
         .chip-extra { display: none; }
         .req-chips.expanded .chip-extra { display: inline-block; }
 
-        .chip-rule { display: inline-block; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: bold; background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; white-space: nowrap; }
-        .chip-rule.majors { background: #f8d7da; color: #721c24; border-color: #f5c6cb; }
+        .chip-rule {
+            display: inline-block;
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: .75rem;
+            font-weight: 600;
+            background: #fff3e0;
+            color: #e65100;
+            white-space: nowrap;
+        }
 
-        .empty-row td { text-align: center; padding: 40px; color: #888; font-style: italic; }
+        .chip-rule.majors { background: #fdecea; color: #b71c1c; }
 
-        .form-card { background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 6px; overflow-y: auto; flex-grow: 1; }
-        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
-        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        
-        .searchable-select { position: relative; width: 100%; }
-        .searchable-select-input { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        .searchable-select-dropdown { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ccc; max-height: 150px; overflow-y: auto; z-index: 1000; display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .searchable-select-dropdown div { padding: 8px; cursor: pointer; font-size: 14px; border-bottom: 1px solid #eee; }
-        .searchable-select-dropdown div:hover { background-color: #f0f0f0; }
-        .selected-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
-        .chip { background: #e7f1ff; color: #0056b3; padding: 4px 8px; border-radius: 4px; font-size: 12px; display: inline-flex; align-items: center; border: 1px solid #b8daff; }
-        .chip span { margin-left: 6px; cursor: pointer; font-weight: bold; color: #dc3545; }
+        .empty-row td {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--muted);
+        }
+
+        /* Form */
+        .form-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            max-width: 960px;
+        }
+
+        .form-card h2 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin: 0 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-card h3 {
+            font-size: .8125rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin: 24px 0 8px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+        }
+
+        .field { margin-bottom: 16px; }
+
+        .field label {
+            display: block;
+            font-size: .875rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+
+        .field input[type="text"],
+        .field input[type="number"],
+        .field input[type="email"],
+        .field input[type="password"],
+        .field select {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .field input:focus,
+        .field select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .field-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .field-row .field { flex: 1; margin-bottom: 16px; }
+
+        .form-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .form-actions a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: .875rem;
+        }
+
+        .form-actions a:hover { text-decoration: underline; }
+
+        /* Searchable multi-select */
+        .searchable-select { position: relative; }
+
+        .searchable-select-input {
+            width: 100%;
+            font: inherit;
+            font-size: .875rem;
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .searchable-select-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(25,118,210,.2);
+        }
+
+        .searchable-select-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 4px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            max-height: 180px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,.12);
+        }
+
+        .searchable-select-dropdown div {
+            padding: 9px 12px;
+            cursor: pointer;
+            font-size: .875rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .searchable-select-dropdown div:last-child { border-bottom: none; }
+        .searchable-select-dropdown div:hover { background: var(--bg); }
+
+        .selected-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            background: #e7f1ff;
+            color: #0056b3;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: .75rem;
+            font-weight: 500;
+        }
+
+        .chip span {
+            margin-left: 6px;
+            cursor: pointer;
+            font-weight: 700;
+            color: var(--danger);
+        }
+
+        @media (max-width: 640px) {
+            .filters .field { min-width: 100%; }
+            .filters .filter-actions { margin-left: 0; width: 100%; }
+        }
     </style>
 </head>
 <body>
 
-    <div class="page-container">
-        <div class="header-area">
-            <h1>Subjects Management</h1>
-            <nav><a href="../index.php">&larr; Back to Dashboard</a></nav>
+    <header class="app-bar">
+        <h1>
+            <span class="material-icons" aria-hidden="true">menu_book</span>
+            <?= ($action === 'create') ? 'Add Subject' : (($action === 'update') ? 'Update Subject' : 'Subjects') ?>
+        </h1>
+        <a href="../index.php">
+            <span class="material-icons" aria-hidden="true">arrow_back</span>
+            Manager Dashboard
+        </a>
+    </header>
 
-            <?php if ($action === 'create' || $action === 'update'): ?>
-                <h2 style="margin-top: 0;"><?= $action === 'create' ? 'Add New Subject' : 'Update Subject' ?></h2>
-            <?php else: ?>
-                <div class="top-actions">
-                    <div>
-                        <a href="index.php?action=create" class="btn btn-primary">Add Subject</a>
-                        <a href="import-subjects.php" class="btn btn-secondary" style="margin-left: 10px;">Import via CSV</a>
-                    </div>
-                    <input type="text" id="subjectSearch" class="search-input" placeholder="Search code, title, or pre-req..." autocomplete="off" oninput="applyView()">
-                </div>
-
-                <div class="filter-bar">
-                    <div class="filter-field">
-                        <label for="sortBy">Sort by</label>
-                        <select id="sortBy" class="filter-select" onchange="applyView()">
-                            <option value="it-first" selected>IT subjects first</option>
-                            <option value="code-asc">Code (A to Z)</option>
-                            <option value="code-desc">Code (Z to A)</option>
-                            <option value="title-asc">Title (A to Z)</option>
-                            <option value="units-asc">Units (low to high)</option>
-                            <option value="units-desc">Units (high to low)</option>
-                        </select>
-                    </div>
-                    <div class="filter-field">
-                        <label for="filterGroup">Subjects</label>
-                        <select id="filterGroup" class="filter-select" onchange="applyView()">
-                            <option value="all">All subjects</option>
-                            <option value="it">IT subjects only</option>
-                            <option value="other">Non-IT subjects</option>
-                        </select>
-                    </div>
-                    <div class="filter-field">
-                        <label for="filterType">Type</label>
-                        <select id="filterType" class="filter-select" onchange="applyView()">
-                            <option value="all">All types</option>
-                            <option value="core">Core</option>
-                            <option value="major">Major</option>
-                            <option value="general">General</option>
-                        </select>
-                    </div>
-                    <div class="filter-field">
-                        <label for="filterPrereq">Prerequisites</label>
-                        <select id="filterPrereq" class="filter-select" onchange="applyView()">
-                            <option value="all">Any</option>
-                            <option value="has">Has prerequisites</option>
-                            <option value="none">No prerequisites</option>
-                        </select>
-                    </div>
-                    <div class="filter-field">
-                        <label for="filterRule">Rule</label>
-                        <select id="filterRule" class="filter-select" onchange="applyView()">
-                            <option value="all">Any</option>
-                            <option value="none">No rule</option>
-                            <option value="3rd year standing">3rd Year Standing</option>
-                            <option value="4th year standing">4th Year Standing</option>
-                            <option value="major_requirement">All Majors Passed</option>
-                        </select>
-                    </div>
-                    <div class="filter-meta">
-                        <span id="resultCount"></span>
-                        <button type="button" class="btn btn-outline" style="padding: 6px 10px; font-size: 13px;" onclick="resetView()">Reset</button>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
-
+    <main>
         <?php if ($action === 'create' || $action === 'update'): ?>
-            
             <div class="form-card">
+                <h2>
+                    <span class="material-icons" aria-hidden="true"><?= $action === 'create' ? 'add' : 'edit' ?></span>
+                    <?= $action === 'create' ? 'Add New Subject' : 'Update Subject' ?>
+                </h2>
+
                 <form method="POST">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-                    
+
                     <div class="form-grid">
                         <div>
-                            <div class="form-group">
-                                <label>Subject Code</label>
-                                <input type="text" class="form-control" name="subject_code" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_code']) : '' ?>" required>
+                            <h3>Subject Details</h3>
+                            <div class="field">
+                                <label for="subject_code">Subject Code</label>
+                                <input type="text" id="subject_code" name="subject_code" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_code']) : '' ?>" required>
                             </div>
-                            <div class="form-group">
-                                <label>Descriptive Title</label>
-                                <input type="text" class="form-control" name="subject_title" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_title']) : '' ?>" required>
+                            <div class="field">
+                                <label for="subject_title">Descriptive Title</label>
+                                <input type="text" id="subject_title" name="subject_title" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_title']) : '' ?>" required>
                             </div>
-                            <div style="display: flex; gap: 10px;">
-                                <div class="form-group" style="flex: 1;">
-                                    <label>Lec Hours</label>
-                                    <input type="number" step="0.1" class="form-control" name="subject_lec_hours" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_lec_hours']) : '0.0' ?>" required>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="subject_lec_hours">Lec Hours</label>
+                                    <input type="number" step="0.1" id="subject_lec_hours" name="subject_lec_hours" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_lec_hours']) : '0.0' ?>" required>
                                 </div>
-                                <div class="form-group" style="flex: 1;">
-                                    <label>Lab Hours</label>
-                                    <input type="number" step="0.1" class="form-control" name="subject_lab_hours" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_lab_hours']) : '0.0' ?>" required>
+                                <div class="field">
+                                    <label for="subject_lab_hours">Lab Hours</label>
+                                    <input type="number" step="0.1" id="subject_lab_hours" name="subject_lab_hours" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_lab_hours']) : '0.0' ?>" required>
                                 </div>
-                                <div class="form-group" style="flex: 1;">
-                                    <label>Units</label>
-                                    <input type="number" step="0.1" class="form-control" name="subject_units" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_units']) : '3.0' ?>" required>
+                                <div class="field">
+                                    <label for="subject_units">Units</label>
+                                    <input type="number" step="0.1" id="subject_units" name="subject_units" value="<?= $action === 'update' ? htmlspecialchars($editSubject['subject_units']) : '3.0' ?>" required>
                                 </div>
                             </div>
-                            
-                            <div class="form-group">
-                                <label>Subject Type</label>
-                                <select name="subject_type" class="form-control">
+                            <div class="field">
+                                <label for="subject_type">Subject Type</label>
+                                <select id="subject_type" name="subject_type">
                                     <option value="core" <?= ($action === 'update' && $editSubject['subject_type'] === 'core') ? 'selected' : '' ?>>Core Subject (Priority)</option>
                                     <option value="major" <?= ($action === 'update' && $editSubject['subject_type'] === 'major') ? 'selected' : '' ?>>Major Subject</option>
                                     <option value="general" <?= ($action === 'update' && $editSubject['subject_type'] === 'general') ? 'selected' : '' ?>>General / Elective</option>
                                 </select>
                             </div>
                         </div>
+
                         <div>
-                            <div class="form-group">
-                                <label>Specific Subject Prerequisites</label>
+                            <h3>Prerequisites &amp; Rules</h3>
+                            <div class="field">
+                                <label for="preReqSearch">Specific Subject Prerequisites</label>
                                 <div class="searchable-select" id="preReqContainer">
                                     <div class="selected-chips" id="selected-chips"></div>
                                     <input type="text" class="searchable-select-input" id="preReqSearch" placeholder="Type to search subjects..." autocomplete="off">
@@ -388,55 +746,53 @@ if ($action !== 'create' && $action !== 'update') {
                                 </div>
                             </div>
 
-                            <div class="form-group" style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed #ccc;">
-                                <label>Advanced Prerequisite Rule</label>
-                                <select name="rule_type" class="form-control" id="ruleTypeSelect">
+                            <div class="field">
+                                <label for="ruleTypeSelect">Advanced Prerequisite Rule</label>
+                                <select name="rule_type" id="ruleTypeSelect">
                                     <option value="none" <?= ($action === 'update' && (!isset($currentRule['rule_type']) || $currentRule['rule_type'] === 'none')) ? 'selected' : '' ?>>None (Rely on specific subjects)</option>
                                     <option value="year_standing" <?= ($action === 'update' && isset($currentRule['rule_type']) && $currentRule['rule_type'] === 'year_standing') ? 'selected' : '' ?>>Year Standing</option>
                                     <option value="major_requirement" <?= ($action === 'update' && isset($currentRule['rule_type']) && $currentRule['rule_type'] === 'major_requirement') ? 'selected' : '' ?>>Every Major Subject Passed</option>
                                 </select>
-                                <div id="ruleValueContainer" style="margin-top: 10px; display: none;">
-                                    <label>Select Year Required:</label>
-                                    <select name="rule_value" class="form-control">
-                                        <option value="3rd year standing" <?= ($action === 'update' && isset($currentRule['rule_value']) && $currentRule['rule_value'] === '3rd year standing') ? 'selected' : '' ?>>3rd Year Standing</option>
-                                        <option value="4th year standing" <?= ($action === 'update' && isset($currentRule['rule_value']) && $currentRule['rule_value'] === '4th year standing') ? 'selected' : '' ?>>4th Year Standing</option>
-                                    </select>
-                                </div>
+                            </div>
+
+                            <div class="field" id="ruleValueContainer" style="display: none;">
+                                <label for="ruleValue">Select Year Required</label>
+                                <select name="rule_value" id="ruleValue">
+                                    <option value="3rd year standing" <?= ($action === 'update' && isset($currentRule['rule_value']) && $currentRule['rule_value'] === '3rd year standing') ? 'selected' : '' ?>>3rd Year Standing</option>
+                                    <option value="4th year standing" <?= ($action === 'update' && isset($currentRule['rule_value']) && $currentRule['rule_value'] === '4th year standing') ? 'selected' : '' ?>>4th Year Standing</option>
+                                </select>
                             </div>
                         </div>
                     </div>
 
-                    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
-                        <button type="submit" class="btn btn-primary">Save Subject</button>
-                        <a href="index.php" class="btn btn-secondary" style="margin-left: 10px;">Cancel</a>
+                    <div class="form-actions">
+                        <button type="submit" class="btn">
+                            <span class="material-icons" aria-hidden="true">save</span>
+                            Save Subject
+                        </button>
+                        <a href="index.php">Cancel</a>
                     </div>
                 </form>
             </div>
 
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
-                    // Handle Advanced Rule Dropdown UI
                     const ruleTypeSelect = document.getElementById('ruleTypeSelect');
                     const ruleValueContainer = document.getElementById('ruleValueContainer');
 
                     function toggleRuleValue() {
-                        if (ruleTypeSelect.value === 'year_standing') {
-                            ruleValueContainer.style.display = 'block';
-                        } else {
-                            ruleValueContainer.style.display = 'none';
-                        }
+                        ruleValueContainer.style.display = (ruleTypeSelect.value === 'year_standing') ? 'block' : 'none';
                     }
                     ruleTypeSelect.addEventListener('change', toggleRuleValue);
-                    toggleRuleValue(); // Initial call
+                    toggleRuleValue();
 
-                    // Handle Searchable Prereqs
                     const container = document.getElementById('preReqContainer');
                     const searchInput = document.getElementById('preReqSearch');
                     const dropdown = document.getElementById('preReqDropdown');
                     const chipsContainer = document.getElementById('selected-chips');
                     const hiddenContainer = document.getElementById('hidden-inputs');
-                    
-                    let selectedItems = {}; 
+
+                    let selectedItems = {};
 
                     <?php if ($action === 'update' && !empty($currentPreReqs)): ?>
                         <?php foreach ($currentPreReqs as $reqId): 
@@ -455,7 +811,7 @@ if ($action !== 'create' && $action !== 'update') {
                     function renderChips() {
                         chipsContainer.innerHTML = '';
                         hiddenContainer.innerHTML = '';
-                        
+
                         for (const [id, label] of Object.entries(selectedItems)) {
                             const chip = document.createElement('div');
                             chip.className = 'chip';
@@ -476,53 +832,115 @@ if ($action !== 'create' && $action !== 'update') {
                     };
 
                     searchInput.addEventListener('focus', () => dropdown.style.display = 'block');
-                    
+
                     searchInput.addEventListener('input', function() {
                         const filter = this.value.toLowerCase();
                         const options = dropdown.querySelectorAll('div');
-                        
+
                         options.forEach(opt => {
                             const text = opt.textContent.toLowerCase();
                             const isSelected = selectedItems[opt.dataset.id] !== undefined;
-                            
-                            if (text.includes(filter) && !isSelected) {
-                                opt.style.display = 'block';
-                            } else {
-                                opt.style.display = 'none';
-                            }
+                            opt.style.display = (text.includes(filter) && !isSelected) ? 'block' : 'none';
                         });
                     });
 
                     dropdown.addEventListener('click', function(e) {
-                        if (e.target.tagName === 'DIV' || e.target.tagName === 'STRONG') {
-                            const div = e.target.closest('div');
-                            if (div && div.dataset.id) {
-                                const id = div.dataset.id;
-                                const label = div.dataset.label;
-                                
-                                selectedItems[id] = label;
-                                renderChips();
-                                
-                                searchInput.value = '';
-                                searchInput.dispatchEvent(new Event('input'));
-                                searchInput.focus();
-                            }
+                        const div = e.target.closest('div[data-id]');
+                        if (div) {
+                            selectedItems[div.dataset.id] = div.dataset.label;
+                            renderChips();
+                            searchInput.value = '';
+                            searchInput.dispatchEvent(new Event('input'));
+                            searchInput.focus();
                         }
                     });
 
                     document.addEventListener('click', function(e) {
                         if (!container.contains(e.target)) {
-                        dropdown.style.display = 'none';
+                            dropdown.style.display = 'none';
                         }
                     });
 
                     renderChips();
-                    searchInput.dispatchEvent(new Event('input')); 
+                    searchInput.dispatchEvent(new Event('input'));
                 });
             </script>
 
         <?php else: ?>
-            <div class="table-container">
+            <div class="toolbar">
+                <a class="btn" href="index.php?action=create">
+                    <span class="material-icons" aria-hidden="true">add</span>
+                    Add Subject
+                </a>
+                <a class="btn secondary" href="import-subjects.php">
+                    <span class="material-icons" aria-hidden="true">upload_file</span>
+                    Import CSV
+                </a>
+                <div class="spacer"></div>
+                <div class="search-wrap">
+                    <span class="material-icons" aria-hidden="true">search</span>
+                    <input type="text" id="subjectSearch" placeholder="Search code, title, or pre-req..." autocomplete="off" oninput="applyView()">
+                </div>
+            </div>
+
+            <div class="filters">
+                <div class="field">
+                    <label for="sortBy">Sort by</label>
+                    <select id="sortBy" onchange="applyView()">
+                        <option value="it-first" selected>IT subjects first</option>
+                        <option value="code-asc">Code (A to Z)</option>
+                        <option value="code-desc">Code (Z to A)</option>
+                        <option value="title-asc">Title (A to Z)</option>
+                        <option value="units-asc">Units (low to high)</option>
+                        <option value="units-desc">Units (high to low)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="filterGroup">Subjects</label>
+                    <select id="filterGroup" onchange="applyView()">
+                        <option value="all">All subjects</option>
+                        <option value="it">IT subjects only</option>
+                        <option value="other">Non-IT subjects</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="filterType">Type</label>
+                    <select id="filterType" onchange="applyView()">
+                        <option value="all">All types</option>
+                        <option value="core">Core</option>
+                        <option value="major">Major</option>
+                        <option value="general">General</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="filterPrereq">Prerequisites</label>
+                    <select id="filterPrereq" onchange="applyView()">
+                        <option value="all">Any</option>
+                        <option value="has">Has prerequisites</option>
+                        <option value="none">No prerequisites</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="filterRule">Rule</label>
+                    <select id="filterRule" onchange="applyView()">
+                        <option value="all">Any</option>
+                        <option value="none">No rule</option>
+                        <option value="3rd year standing">3rd Year Standing</option>
+                        <option value="4th year standing">4th Year Standing</option>
+                        <option value="major_requirement">All Majors Passed</option>
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button type="button" class="btn secondary" onclick="resetView()">
+                        <span class="material-icons" aria-hidden="true">restart_alt</span>
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            <p class="results-count" id="resultCount"></p>
+
+            <div class="card">
                 <table>
                     <thead>
                         <tr>
@@ -532,7 +950,7 @@ if ($action !== 'create' && $action !== 'update') {
                             <th>Lab</th>
                             <th>Units</th>
                             <th>Type</th>
-                            <th>Prerequisites & Rules</th>
+                            <th>Prerequisites &amp; Rules</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -544,7 +962,6 @@ if ($action !== 'create' && $action !== 'update') {
                             $reqs  = $prereqsBySubject[$subject['subject_id']] ?? [];
                             $rule  = $ruleBySubject[$subject['subject_id']] ?? null;
 
-                            // Rule label + filter key
                             $ruleKey = 'none';
                             $ruleLabel = '';
                             if ($rule && $rule['rule_type'] !== 'none') {
@@ -557,7 +974,6 @@ if ($action !== 'create' && $action !== 'update') {
                                 }
                             }
 
-                            // Text used by the search box
                             $searchParts = [$code, $subject['subject_title'], $type, $ruleLabel];
                             foreach ($reqs as $r) {
                                 $searchParts[] = $r['subject_code'];
@@ -574,7 +990,7 @@ if ($action !== 'create' && $action !== 'update') {
                                 data-prereq-count="<?= count($reqs) ?>"
                                 data-rule="<?= htmlspecialchars($ruleKey) ?>"
                                 data-search="<?= htmlspecialchars($searchText) ?>">
-                                <td><strong><?= htmlspecialchars($code) ?></strong></td>
+                                <td class="cell-code"><?= htmlspecialchars($code) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_title']) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_lec_hours']) ?></td>
                                 <td><?= htmlspecialchars($subject['subject_lab_hours']) ?></td>
@@ -590,8 +1006,6 @@ if ($action !== 'create' && $action !== 'update') {
                                 </td>
                                 <td>
                                     <div class="req-cell">
-
-                                        <!-- Prerequisites: course codes as chips, title on hover -->
                                         <div class="req-row">
                                             <span class="req-label">Prereq</span>
                                             <?php if (empty($reqs)): ?>
@@ -612,7 +1026,6 @@ if ($action !== 'create' && $action !== 'update') {
                                             <?php endif; ?>
                                         </div>
 
-                                        <!-- Rule -->
                                         <div class="req-row">
                                             <span class="req-label">Rule</span>
                                             <?php if ($ruleKey === 'none'): ?>
@@ -621,12 +1034,18 @@ if ($action !== 'create' && $action !== 'update') {
                                                 <span class="chip-rule<?= $ruleKey === 'major_requirement' ? ' majors' : '' ?>"><?= htmlspecialchars($ruleLabel) ?></span>
                                             <?php endif; ?>
                                         </div>
-
                                     </div>
                                 </td>
                                 <td style="white-space: nowrap;">
-                                    <a href="index.php?action=update&id=<?= $subject['subject_id'] ?>" class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;">Edit</a>
-                                    <a href="index.php?action=delete&id=<?= $subject['subject_id'] ?>" class="btn btn-danger" style="padding: 4px 8px; font-size: 12px;" onclick="return confirm('Delete this subject?');">Delete</a>
+                                    <a href="index.php?action=update&id=<?= $subject['subject_id'] ?>" class="btn secondary small">
+                                        <span class="material-icons" aria-hidden="true">edit</span>
+                                        Edit
+                                    </a>
+                                    <a href="index.php?action=delete&id=<?= $subject['subject_id'] ?>" class="btn danger small"
+                                       onclick="return confirm('Delete this subject?');">
+                                        <span class="material-icons" aria-hidden="true">delete</span>
+                                        Delete
+                                    </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -671,7 +1090,6 @@ if ($action !== 'create' && $action !== 'update') {
                     const prereq = controls.prereq.value;
                     const rule   = controls.rule.value;
 
-                    // Highlight active filters
                     [controls.group, controls.type, controls.prereq, controls.rule].forEach(sel => {
                         sel.classList.toggle('active', sel.value !== 'all');
                     });
@@ -679,7 +1097,7 @@ if ($action !== 'create' && $action !== 'update') {
                     let shown = 0;
 
                     allRows.sort(sorters[controls.sort.value]).forEach(row => {
-                        tbody.appendChild(row); // re-append in sorted order
+                        tbody.appendChild(row);
 
                         const d = row.dataset;
                         const matches =
@@ -693,9 +1111,9 @@ if ($action !== 'create' && $action !== 'update') {
                         if (matches) shown++;
                     });
 
-                    tbody.appendChild(emptyRow); // keep the empty message last
+                    tbody.appendChild(emptyRow);
                     emptyRow.style.display = shown === 0 ? '' : 'none';
-                    document.getElementById('resultCount').textContent = `Showing ${shown} of ${allRows.length}`;
+                    document.getElementById('resultCount').textContent = `Showing ${shown} of ${allRows.length} subjects`;
                 }
 
                 function resetView() {
@@ -708,7 +1126,6 @@ if ($action !== 'create' && $action !== 'update') {
                     applyView();
                 }
 
-                // "+N more" chip: expand / collapse the full prerequisite list
                 function toggleChips(btn) {
                     const chips = btn.closest('.req-chips');
                     const expanded = chips.classList.toggle('expanded');
@@ -718,11 +1135,11 @@ if ($action !== 'create' && $action !== 'update') {
                 applyView();
             </script>
         <?php endif; ?>
-    </div>
 
-    <?php if (isset($_SESSION['alert'])): ?>
-        <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
-        <?php unset($_SESSION['alert']); ?>
-    <?php endif; ?>
+        <?php if (isset($_SESSION['alert'])): ?>
+            <script>alert(<?= json_encode($_SESSION['alert']) ?>);</script>
+            <?php unset($_SESSION['alert']); ?>
+        <?php endif; ?>
+    </main>
 </body>
 </html>
